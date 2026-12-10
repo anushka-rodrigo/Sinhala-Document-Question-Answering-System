@@ -149,14 +149,14 @@ Questions are written by people (about 100, roughly 20% out-of-scope, plus about
 
 ## Group members
 
-| Name | Reg. No. | Index No. | Stream |
-|---|---|---|---|
-| M.A.O. Rodrigo | FC221019 | FC115278 | CS |
-| S.H.G. Mithila | FC221013 | FC115264 | CS |
-| M.A.S. Karunaratne | FC221015 | FC115268 | CS |
-| O.P.S. Perera | FC222026 | FC115652 | SE |
-| W.A. Pramuditha | FC222006 | FC115562 | SE |
-| M.W.S. Ekanayaka | FC222011 | FC115571 | SE |
+| Name | Reg. No. | Index No. | Department | Email |
+|---|---|---|---|---|
+| M.A.O. Rodrigo | FC221019 | FC115278 | CS | anushka.rodrigo14@gmail.com |
+| S.H.G. Mithila | FC221013 | FC115264 | CS | gaveshmithila4@gmail.com |
+| M.A.S. Karunaratne | FC221015 | FC115268 | CS | akirasandew03@gmail.com |
+| O.P.S. Perera | FC222026 | FC115652 | SE | poornasachinthana2241@gmail.com |
+| W.A. Pramuditha | FC222006 | FC115562 | SE | ashenpramuditha28@gmail.com |
+| M.W.S. Ekanayaka | FC222011 | FC115571 | SE | wimansasamudine@gmail.com |
 
 ## Documents and licensing
 
