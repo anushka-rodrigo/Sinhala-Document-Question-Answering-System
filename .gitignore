@@ -1,4 +1,22 @@
+# ---- Data ----
 data/processed/*
 !data/processed/.gitkeep
+data/raw/*
+!data/raw/.gitkeep
+data/rejected/*
+!data/rejected/.gitkeep
+# data/accepted/, data/noisy/ and data/catalog.md ARE committed
+
+# ---- Embeddings and caches ----
 *.npy
 .cache/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+
+# ---- Environments ----
+.venv/
+
+# ---- Jupyter ----
+.ipynb_checkpoints/
