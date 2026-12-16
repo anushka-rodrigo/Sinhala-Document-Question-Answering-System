@@ -52,7 +52,7 @@ The app replies with `Understood as: විභාගයට ලියාපදි
 ## Repository structure
 
 ```
-pilithuru/
+Sinhala-Document-Question-Answering-System/
 ├── README.md
 ├── requirements.txt
 ├── app.py                 # Gradio app
@@ -76,11 +76,11 @@ pilithuru/
 Requires Python 3.11 and conda.
 
 ```bash
-git clone https://github.com/<username>/pilithuru.git
-cd pilithuru
+git clone https://github.com/<username>/Sinhala-Document-Question-Answering-System.git
+cd Sinhala-Document-Question-Answering-System
 
-conda create -n pilithuru python=3.11 -y
-conda activate pilithuru
+conda create -n sindocqa python=3.11 -y
+conda activate sindocqa
 
 pip install pymupdf scikit-learn rank_bm25 gradio pandas numpy rapidfuzz
 pip install torch --index-url https://download.pytorch.org/whl/cpu
@@ -105,13 +105,6 @@ python -c "import pymupdf, sklearn, gradio; print('ok')"
 
 1. Put your Sinhala documents (text-based PDFs or UTF-8 `.txt`) in `data/raw/`.
 2. Build the index (extract, clean, chunk, index):
-
-   ```bash
-   python src/extract.py
-   python src/chunk.py
-   python src/index.py
-   ```
-
 3. Start the app:
 
    ```bash
