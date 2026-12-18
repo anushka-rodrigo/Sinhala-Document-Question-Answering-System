@@ -1,5 +1,5 @@
 import shutil, pathlib
-raw = pathlib.Path("data/raw/")
+raw = pathlib.Path("data/raw/doc_gather_phase1")
 M = {  # new name -> (original name, folder)
  "D01_volleyball_si.pdf": ("වොලිබෝල්.pdf", "accepted"),
  "D02_sigiriya_si.pdf": ("සීගිරිය.pdf", "accepted"),
