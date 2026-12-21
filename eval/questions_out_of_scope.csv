@@ -1,25 +1,24 @@
-﻿qid,question,doc,evidence,in_scope,split,script
-M4-49,සිංහරාජ වනාන්තරයට ඇතුළු වීමට දේශීය සංචාරකයෙකුගෙන් අය කරන ප්‍රවේශ ගාස්තුව කීයද?,,,0,,si
-M4-50,සිංහරාජ වන රක්ෂිතය නරඹන්නන් සඳහා උදෑසන විවෘත කරන වේලාව සහ වසන වේලාව මොකක්ද?,,,0,,si
-M4-51,සීගිරිය නැරඹීමට විදේශීය සංචාරකයන් සඳහා ටිකට් පතක මිල ඩොලර් කීයද?,,,0,,si
-M4-52,සීගිරි කැටපත් පවුරේ කුරුටු ගී කීයක් පමණ මේ වන විට කියවා තහවුරු කරගෙන තිබෙනවද?,,,0,,si
-M4-53,ශ්‍රී ලංකා ජාතික වොලිබෝල් කණ්ඩායමේ වත්මන් නායකයා සහ පුහුණුකරු කවුද?,,,0,,si
-M4-54,වොලිබෝල් තරගයකදී ලිබරෝ (Libero) ක්‍රීඩකයාට අදාළ විශේෂ නීති මොනවාද?,,,0,,si
-M4-55,කොළඹ විශ්වවිද්‍යාලයේ පරිගණක විද්‍යා උපාධියට ඇතුළත් වීමට අවශ්‍ය අවම Z-score අගය කීයද?,,,0,,si
-M4-56,SLIIT ආයතනයේ තොරතුරු තාක්ෂණ උපාධි පාඨමාලාව සඳහා අය කරන සම්පූර්ණ පාඨමාලා ගාස්තුව කොපමණද?,,,0,,si
-M4-57,sinharaja wana rakshithaya balanna yanna guide kenek book karaganne kohomada,,,0,,singlish
-M4-58,sigiriya naginna udeta ticket counter eka arinne kiyatada,,,0,,singlish
-M4-59,colombo campus eke hostel facility ganna apply karana widiya mokakda,,,0,,singlish
-M4-60,lankawe volleyball federation eke head office eka thiyenne koheda,,,0,,singlish
-M5-49,ශ්‍රී ලංකාවේ රියදුරු බලපත්‍රයක් අලුත් කරන්න ගෙවන්න ඕන ගාස්තුව කීයද?,,,0,,si
-M5-50,2024 පන්දුවාර 20 ලෝක කුසලාන ක්‍රිකට් තරගාවලිය දිනුවේ කුමන රටද?,,,0,,si
-M5-51,පාරිභෝගික කටයුතු අධිකාරියේ පැමිණිලි දාන කෙටි දුරකථන අංකය මොකක්ද?,,,0,,si
-M5-52,ශ්‍රී ලංකාවේ අධ්‍යාපන පොදු සහතික පත්‍ර උසස් පෙළ විභාගයේ සමත් ලකුණු මට්ටම කීයද?,,,0,,si
-M5-53,ප්‍රභාසංශ්ලේෂණයේදී ශාකවලට රාත්‍රී කාලයේදී සිදුවන ශ්වසන අනුපාතය කොපමණද?,,,0,,si
-M5-54,අනුරාධපුර නව නගරයේ මහ නගර සභාවේ වර්තමාන නගරාධිපතිවරයා කවුද?,,,0,,si
-M5-55,ශ්‍රී ලංකාවේ ඉඩම් ඔප්පුවක් ලියාපදිංචි කිරීමේදී ගෙවිය යුතු මුද්දර ගාස්තුව කීයද?,,,0,,si
-M5-56,ICC එකේ වර්තමාන කාන්තා ක්‍රිකට් කමිටුවේ සභාපතිනිය කවුද?,,,0,,si
-M5-57,lankawe passport ekak hadanna one day service ekata keeyak yanawada,,,0,,singlish
-M5-58,caa eke hotline number eka mokakda complain ekak danna,,,0,,singlish
-M5-59,a/l exam ekata repeat liyanna puluwan uparima wara ganana keeyada,,,0,,singlish
-M5-60,anuradhapura town eke thiyena train station deke nam monawada,,,0,,singlish
+﻿qid,question,doc,evidence,in_scope,split,script,answer
+M4-49,සිංහරාජ වනාන්තරයට ඇතුළු වීමට දේශීය සංචාරකයෙකුගෙන් අය කරන ප්‍රවේශ ගාස්තුව කීයද?,,,0,,si,
+M4-50,සිංහරාජ වන රක්ෂිතය නරඹන්නන් සඳහා උදෑසන විවෘත කරන වේලාව සහ වසන වේලාව මොකක්ද?,,,0,,si,
+M4-51,සීගිරිය නැරඹීමට විදේශීය සංචාරකයන් සඳහා ටිකට් පතක මිල ඩොලර් කීයද?,,,0,,si,
+M4-52,සීගිරි කැටපත් පවුරේ කුරුටු ගී කීයක් පමණ මේ වන විට කියවා තහවුරු කරගෙන තිබෙනවද?,,,0,,si,
+M4-53,ශ්‍රී ලංකා ජාතික වොලිබෝල් කණ්ඩායමේ වත්මන් නායකයා සහ පුහුණුකරු කවුද?,,,0,,si,
+M4-54,වොලිබෝල් තරගයකදී ලිබරෝ (Libero) ක්‍රීඩකයාට අදාළ විශේෂ නීති මොනවාද?,,,0,,si,
+M4-55,කොළඹ විශ්වවිද්‍යාලයේ පරිගණක විද්‍යා උපාධියට ඇතුළත් වීමට අවශ්‍ය අවම Z-score අගය කීයද?,,,0,,si,
+M4-56,SLIIT ආයතනයේ තොරතුරු තාක්ෂණ උපාධි පාඨමාලාව සඳහා අය කරන සම්පූර්ණ පාඨමාලා ගාස්තුව කොපමණද?,,,0,,si,
+M4-57,sinharaja wana rakshithaya balanna yanna guide kenek book karaganne kohomada,,,0,,singlish,
+M4-58,sigiriya naginna udeta ticket counter eka arinne kiyatada,,,0,,singlish,
+M4-59,colombo campus eke hostel facility ganna apply karana widiya mokakda,,,0,,singlish,
+M4-60,lankawe volleyball federation eke head office eka thiyenne koheda,,,0,,singlish,
+M5-49,ශ්‍රී ලංකාවේ රියදුරු බලපත්‍රයක් අලුත් කරන්න ගෙවන්න ඕන ගාස්තුව කීයද?,,,0,,si,
+M5-50,2024 පන්දුවාර 20 ලෝක කුසලාන ක්‍රිකට් තරගාවලිය දිනුවේ කුමන රටද?,,,0,,si,
+M5-51,පාරිභෝගික කටයුතු අධිකාරියේ පැමිණිලි දාන කෙටි දුරකථන අංකය මොකක්ද?,,,0,,si,
+M5-52,ශ්‍රී ලංකාවේ අධ්‍යාපන පොදු සහතික පත්‍ර උසස් පෙළ විභාගයේ සමත් ලකුණු මට්ටම කීයද?,,,0,,si,
+M5-53,ප්‍රභාසංශ්ලේෂණයේදී ශාකවලට රාත්‍රී කාලයේදී සිදුවන ශ්වසන අනුපාතය කොපමණද?,,,0,,si,
+M5-54,අනුරාධපුර නව නගරයේ මහ නගර සභාවේ වර්තමාන නගරාධිපතිවරයා කවුද?,,,0,,si,
+M5-55,ශ්‍රී ලංකාවේ ඉඩම් ඔප්පුවක් ලියාපදිංචි කිරීමේදී ගෙවිය යුතු මුද්දර ගාස්තුව කීයද?,,,0,,si,
+M5-56,ICC එකේ වර්තමාන කාන්තා ක්‍රිකට් කමිටුවේ සභාපතිනිය කවුද?,,,0,,si,
+M5-58,caa eke hotline number eka mokakda complain ekak danna,,,0,,singlish,
+M5-59,a/l exam ekata repeat liyanna puluwan uparima wara ganana keeyada,,,0,,singlish,
+M5-60,anuradhapura railway station eke idan colombo fort walata train ticket eka keeyada,,,0,,singlish,

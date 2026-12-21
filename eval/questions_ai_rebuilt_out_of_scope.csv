@@ -1,17 +1,21 @@
-﻿qid,question,doc,evidence,in_scope,split,script
-M5-100,මහපොළ ශිෂ්‍යත්ව මාසික වාරිකයේ වටිනාකම රුපියල් කීයද?,,,0,,si
-M5-101,mahapola warikaya parakku unoth bankuwata complain karana hotline number eka mokakda,,,0,,singlish
-M5-102,2024/2025 විශ්වවිද්‍යාල ප්‍රවේශ අත්පොත ගන්න පුළුවන් ගම්පහ දිස්ත්‍රික්කයේ පොත් බෙදාහරින්නන් කවුද?,,,0,,si
-M5-103,1998 ragging act eke 18 weni waganthiye mokakda kiyanne,,,0,,singlish
-M5-104,2025 වර්ෂය සඳහා EPF අරමුදලට ගෙවපු වාර්ෂික පොලී අනුපාතය සියයට කීයද?,,,0,,si
-M5-105,epf 30 percent ganna form eke nama mokakda,,,0,,singlish
-M5-106,RTI පනත යටතේ තොරතුරු පිටපත් ලබා ගැනීමට A4 පිටුවකට අය කරන ඡායාපිටපත් ගාස්තුව කීයද?,,,0,,si
-M5-107,mee una walata dena doxycycline pethi ganna one mona pramanayenda,,,0,,singlish
-A07-M4-01,විනය පරීක්ෂණයකදී චෝදනා පත්‍රයට පස්සේ අභියාචනයක් ඉදිරිපත් කරන කාලසීමාව කීයද?,,,0,,si
-A10-M4-02,ugc code chapter 19 anuwa 8.3.1 ta passe thiyena formal inquiry procedure eka mokakda,,,0,,singlish
-A02-M4-03,ජාතික හැඳුනුම්පත (NIC) එකක් එක් දින සේවයෙන් ගන්න ගාස්තුව කීයද?,,,0,,si
-A01-M4-04,passport apply karanna battaramulla head office eke online appointment ekak danne kohomada,,,0,,singlish
-A03-M4-05,රියදුරු බලපත්‍ර ප්‍රායෝගික පරීක්ෂණය පවත්වන වේරහැර කාර්යාලයේ ගාස්තුව කීයද?,,,0,,si
-A05-M4-06,dengue walata dena IV saline pramanaya hariyatama calculate karanne kohomada,,,0,,singlish
-A17-M4-07,TIN අංකය ලබා ගැනීමට දේශීය ආදායම් දෙපාර්තමේන්තුව අය කරන ලියාපදිංචි ගාස්තුව කීයද?,,,0,,si
-A06-M4-08,2024 maha kanne lankawe mulu wee aswanna metric ton kiyada,,,0,,singlish
+﻿qid,question,doc,evidence,in_scope,split,script,answer
+M5-100,මහපොළ ශිෂ්‍යත්ව මාසික වාරිකයේ වටිනාකම රුපියල් කීයද?,,,0,,si,
+M5-101,mahapola warikaya ganna sisyayek bank account eka open karanna one mona bankuweda,,,0,,singlish,
+M5-102,2024/2025 විශ්වවිද්‍යාල ප්‍රවේශ අත්පොත ගන්න පුළුවන් ගම්පහ දිස්ත්‍රික්කයේ පොත් බෙදාහරින්නන් කවුද?,,,0,,si,
+M5-103,1998 ragging act eke 18 weni waganthiye mokakda kiyanne,,,0,,singlish,
+M5-104,2025 වර්ෂය සඳහා EPF අරමුදලට ගෙවපු වාර්ෂික පොලී අනුපාතය සියයට කීයද?,,,0,,si,
+M5-105,epf 30 percent ganna form eke nama mokakda,,,0,,singlish,
+M5-106,RTI පනත යටතේ තොරතුරු පිටපත් ලබා ගැනීමට A4 පිටුවකට අය කරන ඡායාපිටපත් ගාස්තුව කීයද?,,,0,,si,
+M5-107,mee una walata dena doxycycline pethi ganna one mona pramanayenda,,,0,,singlish,
+M5-108,අද කොළඹ ප්‍රදේශයේ කාලගුණ තත්ත්වය කොහොමද?,,,0,,si,
+M5-109,පරිප්පු ව්‍යංජනයක් රසට හදාගන්න අවශ්‍ය අමුද්‍රව්‍ය මොනවාද?,,,0,,si,
+M5-110,iye thibuna champions league football match eke final score eka keeyada,,,0,,singlish,
+M5-111,loke thiyena usama kanda mokakda,,,0,,singlish,
+A07-M4-01,විනය පරීක්ෂණයකදී චෝදනා පත්‍රයට පස්සේ අභියාචනයක් ඉදිරිපත් කරන කාලසීමාව කීයද?,,,0,,si,
+A10-M4-02,ugc code chapter 19 anuwa 8.3.1 ta passe thiyena formal inquiry procedure eka mokakda,,,0,,singlish,
+A02-M4-03,ජාතික හැඳුනුම්පත (NIC) එකක් එක් දින සේවයෙන් ගන්න ගාස්තුව කීයද?,,,0,,si,
+A01-M4-04,passport apply karanna battaramulla head office eke online appointment ekak danne kohomada,,,0,,singlish,
+A03-M4-05,රියදුරු බලපත්‍ර ප්‍රායෝගික පරීක්ෂණය පවත්වන වේරහැර කාර්යාලයේ ගාස්තුව කීයද?,,,0,,si,
+A05-M4-06,dengue walata dena IV saline pramanaya hariyatama calculate karanne kohomada,,,0,,singlish,
+A17-M4-07,TIN අංකය ලබා ගැනීමට දේශීය ආදායම් දෙපාර්තමේන්තුව අය කරන ලියාපදිංචි ගාස්තුව කීයද?,,,0,,si,
+A06-M4-08,2024 maha kanne lankawe mulu wee aswanna metric ton kiyada,,,0,,singlish,
