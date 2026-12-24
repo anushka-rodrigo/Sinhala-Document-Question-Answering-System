@@ -20,6 +20,3 @@ __pycache__/
 
 # ---- Jupyter ----
 .ipynb_checkpoints/
-
-# ---- Evaluation ----
-eval/merged/questions_draft.csv
