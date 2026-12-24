@@ -8,6 +8,8 @@ State: the document library and the evaluation set are frozen and merged. Next i
 
 ### 1.1 Document collection and audit
 
+Documents collected by Wimansa and Gavesh.
+
 | Step | What happened | Result |
 |---|---|---|
 | Batch 1 (24 PDFs + `Title.docx`) | Ran the plan's Stage 1 checks: Sinhala letter ratio, vowel-order defects, replacement characters, scans, page furniture, then read samples | The ratio alone was misleading: four IRD/census files scored 94-99% yet contain wrong characters (for example දස්වාන්ත for සේවාන්ත) |
@@ -30,7 +32,7 @@ State: the document library and the evaluation set are frozen and merged. Next i
 
 | Item | Detail |
 |---|---|
-| Writers | Two members (Poorna, Ashen) wrote all questions |
+| Writers | Poorna & Ashen wrote all questions |
 | Format | `qid, question, doc, evidence, in_scope, split, script, answer` |
 | Size | **222 questions**: 175 in-scope (96 on D documents, 79 on A documents) and 47 out-of-scope |
 | Language | 150 Sinhala (`si`), 72 Singlish (53 in-scope, 19 out-of-scope) |
@@ -46,6 +48,7 @@ State: the document library and the evaluation set are frozen and merged. Next i
 
 ### 1.4 Merge and split
 
+- Merging and fixing issues in eval questions were done by Anushka.
 - `eval/raw/` is v1 as submitted; `eval/fixed/` is the corrected working set; `eval/merged/` is generated.
 - Scripts in `src/`: `eval_utils.py`, `check_questions.py`, `merge_questions.py`.
 - The checker validates format, script labels, evidence against the canonical text (D from the PDF, A from the `.txt`), duplicates and wording overlap.
