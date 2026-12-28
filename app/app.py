@@ -75,13 +75,13 @@ COPY_JS = """
         if (!btn) return;
         const original = btn.dataset.origLabel || btn.textContent;
         btn.dataset.origLabel = original;
-        btn.textContent = 'Copied to clipboard';
+        btn.textContent = 'Copied ✓';
         btn.classList.add('sd-copied');
         window.clearTimeout(btn._sdCopyTimer);
         btn._sdCopyTimer = window.setTimeout(() => {
             btn.textContent = original;
             btn.classList.remove('sd-copied');
-        }, 1900);
+        }, 1800);
     };
 
     const fallbackCopy = (val) => {
@@ -107,13 +107,33 @@ COPY_JS = """
 }
 """
 
+FALLBACK_LOGO_SVG = (
+    '<svg class="sd-brand-mark" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+    '<rect width="40" height="40" rx="11" fill="#15803D"/>'
+    '<rect x="9" y="8" width="16" height="21" rx="3" fill="#FFFFFF" fill-opacity="0.95"/>'
+    '<path d="M13 14H21M13 18H19M13 22H17" stroke="#15803D" stroke-width="1.8" stroke-linecap="round"/>'
+    '<circle cx="25.5" cy="24.5" r="5.5" fill="#84CC16" stroke="#FFFFFF" stroke-width="2"/>'
+    '<path d="M29.6 28.6L33 32" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>'
+    "</svg>"
+)
 
-def _svg_data_uri(filename: str) -> str:
-    path = ASSETS_DIR / filename
-    if not path.exists():
-        return ""
-    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
-    return f"data:image/svg+xml;base64,{encoded}"
+FALLBACK_EMPTY_SVG = (
+    '<svg class="sd-empty-svg" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+    '<rect x="10" y="9" width="28" height="36" rx="7" fill="#FFFFFF" stroke="#D5E3DA" stroke-width="1.8"/>'
+    '<path d="M17 19H31M17 25H28M17 31H24" stroke="#9BB0A3" stroke-width="2" stroke-linecap="round"/>'
+    '<circle cx="37" cy="36" r="9" fill="#ECFCCB" stroke="#65A30D" stroke-width="2.2"/>'
+    '<path d="M43.5 42.5L48 47" stroke="#15803D" stroke-width="2.6" stroke-linecap="round"/>'
+    "</svg>"
+)
+
+
+def _asset_data_uri(candidates: list[tuple[str, str]]) -> str:
+    for filename, mime in candidates:
+        path = ASSETS_DIR / filename
+        if path.exists():
+            encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+            return f"data:{mime};base64,{encoded}"
+    return ""
 
 
 def _safe_url(url: str) -> str:
@@ -139,7 +159,7 @@ def _format_topic(raw: str) -> str:
 
 
 def _load_indexed_docs() -> list[dict]:
-    """Load metadata for the exact documents indexed by src/qa.py (D*.pdf & A*.txt)."""
+    """Load metadata for documents indexed by src/qa.py (D*.pdf & A*.txt)."""
     accepted_dir = ROOT_DIR / "data" / "accepted"
     rebuilt_dir = ROOT_DIR / "data" / "ai_rebuilt"
     indexed_ids = set()
@@ -188,73 +208,131 @@ DOC_COUNT_TOTAL = len(INDEXED_DOCS)
 DOC_COUNT_ORIG = sum(1 for d in INDEXED_DOCS if d["kind"] == "Original PDF")
 DOC_COUNT_REBUILT = sum(1 for d in INDEXED_DOCS if d["kind"] == "AI-rebuilt")
 
-LOGO_URI = _svg_data_uri("logo.svg")
-HERO_URI = _svg_data_uri("hero_library.svg")
-
-FAVICON_TAG = (
-    f'<link rel="icon" type="image/svg+xml" href="{LOGO_URI}">' if LOGO_URI else ""
+LOGO_URI = _asset_data_uri(
+    [("logo.png", "image/png"), ("logo.svg", "image/svg+xml")]
 )
+HERO_BG_URI = _asset_data_uri([("hero-bg.jpg", "image/jpeg"), ("hero-bg.png", "image/png")])
+HERO_ART_URI = _asset_data_uri([("hero_library.svg", "image/svg+xml")])
+EMPTY_ICON_URI = _asset_data_uri([("docs-icon.png", "image/png")])
+
+FAVICON_TAG = f'<link rel="icon" href="{LOGO_URI}">' if LOGO_URI else ""
 
 HEAD_HTML = f"""
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 {FAVICON_TAG}
 """
 
-_BRAND_IMG = (
-    f'<img class="sd-brand-mark" src="{LOGO_URI}" alt="" width="34" height="34">'
+_BRAND_VISUAL = (
+    f'<img class="sd-brand-mark" src="{LOGO_URI}" alt="SinDocQA logo" width="38" height="38">'
     if LOGO_URI
-    else ""
+    else FALLBACK_LOGO_SVG
+)
+
+_EMPTY_VISUAL = (
+    f'<img class="sd-empty-img" src="{EMPTY_ICON_URI}" alt="" width="76" height="76">'
+    if EMPTY_ICON_URI
+    else FALLBACK_EMPTY_SVG
 )
 
 TOPBAR_HTML = f"""
-<div class="sd-topbar">
+<header class="sd-topbar">
     <div class="sd-brand">
-        {_BRAND_IMG}
+        {_BRAND_VISUAL}
         <div class="sd-brand-text">
             <span class="sd-brand-name">SinDocQA</span>
-            <span class="sd-brand-sub">Sinhala Document Archive</span>
+            <span class="sd-brand-sub">Sinhala &amp; Singlish Document Search</span>
         </div>
     </div>
-    <div class="sd-topbar-meta">
-        <span>{DOC_COUNT_TOTAL} indexed documents</span>
-        <span class="sd-meta-dot" aria-hidden="true"></span>
-        <span>Retrieval only</span>
+    <div class="sd-topbar-pills">
+        <span class="sd-top-pill"><span class="sd-live-dot"></span>Sinhala &amp; Singlish</span>
+        <span class="sd-top-pill">Source-Backed Retrieval</span>
     </div>
-</div>
+</header>
 """
 
-_HERO_VISUAL = (
-    f'<div class="sd-hero-art">'
-    f'<img src="{HERO_URI}" alt="Illustration of stacked Sinhala archival books and a brass magnifying glass">'
-    f"</div>"
-    if HERO_URI
-    else ""
-)
 
-HERO_HTML = f"""
-<div class="sd-hero">
+def _build_hero_html() -> str:
+    bg_style = (
+        f' style="background-image: linear-gradient(120deg, rgba(255,255,255,0.88) 0%, rgba(240,253,244,0.80) 100%), url(\'{HERO_BG_URI}\');"'
+        if HERO_BG_URI
+        else ""
+    )
+    art_html = (
+        f'<div class="sd-hero-visual"><img src="{HERO_ART_URI}" alt="Document search illustration"></div>'
+        if HERO_ART_URI
+        else (
+            '<div class="sd-hero-cards" aria-hidden="true">'
+            '<div class="sd-mini-card sd-mc-1"><span class="sd-mc-dot"></span><span>Direct Excerpts</span></div>'
+            '<div class="sd-mini-card sd-mc-2"><span class="sd-mc-dot"></span><span>Sinhala &amp; Singlish</span></div>'
+            '<div class="sd-mini-card sd-mc-3"><span class="sd-mc-dot"></span><span>Verified Source Links</span></div>'
+            "</div>"
+        )
+    )
+    return f"""
+<section class="sd-hero"{bg_style}>
     <div class="sd-hero-copy">
-        <div class="sd-kicker">Public &amp; Academic Reference Index</div>
-        <h1>Ask about the documents in Sinhala or Singlish</h1>
-        <p>Search {DOC_COUNT_TOTAL} Sri Lankan government, university, and reference documents. Results quote the original passages directly &mdash; no answers are generated.</p>
-        <div class="sd-stat-row">
-            <div class="sd-stat"><strong>{DOC_COUNT_TOTAL}</strong><span>Documents</span></div>
-            <div class="sd-stat"><strong>{DOC_COUNT_ORIG}</strong><span>Original PDFs</span></div>
-            <div class="sd-stat"><strong>{DOC_COUNT_REBUILT}</strong><span>AI-rebuilt texts</span></div>
-            <div class="sd-stat"><strong>2</strong><span>Input scripts</span></div>
-        </div>
+        <span class="sd-hero-badge">Document Search Interface</span>
+        <h1>Find exact passages from Sinhala reference documents</h1>
+        <p>Ask questions in Unicode Sinhala or everyday Singlish and inspect matching excerpts alongside their original source links.</p>
     </div>
-    {_HERO_VISUAL}
+    {art_html}
+</section>
+"""
+
+
+HERO_HTML = _build_hero_html()
+
+SEARCH_PANE_HEADER_HTML = """
+<div class="sd-pane-head">
+    <span class="sd-pane-kicker">Ask a question</span>
+    <h2>Search the documents</h2>
+    <p>Type in Unicode Sinhala or Singlish. Results appear on the right.</p>
 </div>
 """
 
-INITIAL_OUTPUT_HTML = """
-<div class="sd-output-wrap">
+INITIAL_OUTPUT_HTML = f"""
+<div class="sd-output-wrap sd-output-initial">
+    <div class="sd-answer-head">
+        <div>
+            <span class="sd-pane-kicker">Results workspace</span>
+            <h2>Answer &amp; Source Excerpts</h2>
+        </div>
+        <span class="sd-status-chip">Ready</span>
+    </div>
     <div class="sd-empty-state">
-        <div class="sd-empty-title">Ready to search the archive</div>
-        <p>Type a question in Sinhala or Singlish above, pick an example chip, or browse a topic below to see matching passages and their sources.</p>
+        {_EMPTY_VISUAL}
+        <div class="sd-empty-title">Ask anything from the reference library</div>
+        <p>Enter a question on the left, click an example, or choose a topic to view the best matching passage and supporting source excerpts here.</p>
+        <div class="sd-empty-hints">
+            <span>Unicode Sinhala</span>
+            <span>Singlish</span>
+            <span>Source Links</span>
+        </div>
+    </div>
+    <div class="sd-guide-strip">
+        <div class="sd-guide-item">
+            <span class="sd-guide-num">1</span>
+            <div>
+                <strong>Ask naturally</strong>
+                <p>Use Unicode Sinhala or everyday Singlish keywords.</p>
+            </div>
+        </div>
+        <div class="sd-guide-item">
+            <span class="sd-guide-num">2</span>
+            <div>
+                <strong>Review best passage</strong>
+                <p>The closest excerpt is highlighted at the top for quick reading.</p>
+            </div>
+        </div>
+        <div class="sd-guide-item">
+            <span class="sd-guide-num">3</span>
+            <div>
+                <strong>Verify the source</strong>
+                <p>Open the linked document to confirm official details.</p>
+            </div>
+        </div>
     </div>
 </div>
 """
@@ -262,7 +340,7 @@ INITIAL_OUTPUT_HTML = """
 FOOTER_HTML = """
 <footer class="sd-footer">
     <strong>Always check the source.</strong>
-    <span>SinDocQA is retrieval-based: it displays quoted excerpts from the indexed documents and does not write or generate answers.</span>
+    <span>SinDocQA retrieves direct excerpts from indexed documents and does not write or invent answers.</span>
 </footer>
 """
 
@@ -276,21 +354,36 @@ def _origin_badge(doc_id: str) -> str:
     return ""
 
 
+def _answer_head(status_text: str) -> str:
+    return (
+        '<div class="sd-answer-head">'
+        "<div>"
+        '<span class="sd-pane-kicker">Results workspace</span>'
+        "<h2>Answer &amp; Source Excerpts</h2>"
+        "</div>"
+        f'<span class="sd-status-chip sd-status-active">{html.escape(status_text)}</span>'
+        "</div>"
+    )
+
+
 def render_output(out: dict) -> tuple[str, bool]:
     """Return (html, has_best_passage)."""
-    # Greetings, thanks, help: show ONLY reply
+    # Show only reply for greetings, thanks, or help prompts
     reply = (out.get("reply") or "").strip()
     if reply:
         return (
             '<div class="sd-output-wrap">'
+            f"{_answer_head('Reply')}"
             f'<div class="sd-reply-card">{html.escape(reply)}</div>'
             "</div>",
             False,
         )
 
-    blocks = []
+    results = out.get("results") or []
+    status_label = f"{len(results)} matching excerpt" + ("" if len(results) == 1 else "s") if results else "No matches"
+    blocks = [_answer_head(status_label)]
 
-    # Singlish conversion (always show when present, even if it looks wrong)
+    # Singlish conversion preview
     understood_as = (out.get("understood_as") or "").strip()
     if understood_as:
         blocks.append(
@@ -300,7 +393,7 @@ def render_output(out: dict) -> tuple[str, bool]:
             "</div>"
         )
 
-    # Warning (only when not_sure is True; results still shown below)
+    # Low-confidence warning
     if out.get("not_sure"):
         blocks.append(
             '<div class="sd-warning">'
@@ -309,26 +402,25 @@ def render_output(out: dict) -> tuple[str, bool]:
             "</div>"
         )
 
-    # Best passage
+    # Best passage card
     passage = (out.get("passage") or "").strip()
     if passage:
         blocks.append(
             '<div class="sd-passage-card">'
             '<div class="sd-passage-top">'
             '<span class="sd-section-tag">Best passage</span>'
-            '<span class="sd-passage-note">Quoted directly from the source text</span>'
+            '<span class="sd-passage-note">Direct excerpt from source text</span>'
             "</div>"
             f'<p class="sd-passage-text">{html.escape(passage)}</p>'
             "</div>"
         )
 
-    # Top 3 matching excerpts (hide missing page or source link)
-    results = out.get("results") or []
+    # Top matching excerpts
     if results:
         blocks.append(
             '<div class="sd-results-heading">'
             "<span>Top results</span>"
-            f'<span class="sd-results-count">{len(results)} excerpts</span>'
+            f'<span class="sd-results-sub">{len(results)} excerpts</span>'
             "</div>"
         )
         for idx, item in enumerate(results, 1):
@@ -341,35 +433,42 @@ def render_output(out: dict) -> tuple[str, bool]:
             source_url = _safe_url(item.get("source") or "")
             text = html.escape((item.get("text") or "").strip())
 
-            meta_parts = [
-                f'<span class="sd-rank">{idx}</span>',
-                f'<span class="sd-title">{title}</span>',
-            ]
+            meta_pills = []
             if doc_id:
-                meta_parts.append(f'<span class="sd-pill">{doc_id}</span>')
+                meta_pills.append(f'<span class="sd-doc-code">{doc_id}</span>')
             badge = _origin_badge(raw_doc_id)
             if badge:
-                meta_parts.append(badge)
+                meta_pills.append(badge)
             if page is not None and str(page).strip() != "":
-                meta_parts.append(
+                meta_pills.append(
                     f'<span class="sd-pill">Page {html.escape(str(page))}</span>'
                 )
-            if source_url:
-                meta_parts.append(
-                    f'<a class="sd-source-link" href="{source_url}" '
-                    'target="_blank" rel="noopener noreferrer">Source link</a>'
-                )
 
-            blocks.append(
-                '<div class="sd-result-card">'
-                f'<div class="sd-result-header">{"".join(meta_parts)}</div>'
-                f'<p class="sd-result-text">{text}</p>'
-                "</div>"
+            source_html = (
+                f'<a class="sd-source-link" href="{source_url}" '
+                'target="_blank" rel="noopener noreferrer">Open source</a>'
+                if source_url
+                else ""
             )
 
-    if not blocks:
+            blocks.append(
+                '<article class="sd-result-card">'
+                '<div class="sd-result-header">'
+                f'<span class="sd-rank">{idx}</span>'
+                '<div class="sd-result-title-block">'
+                f'<div class="sd-title">{title}</div>'
+                f'<div class="sd-result-pills">{"".join(meta_pills)}</div>'
+                "</div>"
+                f"{source_html}"
+                "</div>"
+                f'<p class="sd-result-text">{text}</p>'
+                "</article>"
+            )
+
+    if len(blocks) == 1:
         return (
             '<div class="sd-output-wrap">'
+            f"{_answer_head('No matches')}"
             '<div class="sd-empty-state">'
             '<div class="sd-empty-title">No matching excerpts found</div>'
             "<p>Try rephrasing your question using simpler Sinhala or Singlish keywords.</p>"
@@ -386,7 +485,7 @@ def _recent_updates(history: list[str]):
     btn_updates = []
     for i in range(MAX_RECENT):
         if i < len(history):
-            label = history[i] if len(history[i]) <= 58 else history[i][:55] + "..."
+            label = history[i] if len(history[i]) <= 54 else history[i][:51] + "..."
             btn_updates.append(gr.update(value=label, visible=True))
         else:
             btn_updates.append(gr.update(value="", visible=False))
@@ -403,6 +502,7 @@ def run_search(question: str, history: list[str]):
     if not q:
         empty_html = (
             '<div class="sd-output-wrap">'
+            f"{_answer_head('Waiting')}"
             '<div class="sd-empty-state">'
             '<div class="sd-empty-title">Enter a question first</div>'
             "<p>කරුණාකර සිංහලෙන් හෝ Singlish වලින් ප්‍රශ්නයක් ඇතුළත් කරන්න.</p>"
@@ -422,6 +522,7 @@ def run_search(question: str, history: list[str]):
     except Exception:
         rendered = (
             '<div class="sd-output-wrap">'
+            f"{_answer_head('Error')}"
             '<div class="sd-error-card">'
             "Something went wrong while searching. Please try again."
             "</div>"
@@ -492,13 +593,14 @@ def render_documents_html(filter_text: str, collection: str) -> str:
     for d in filtered:
         url = _safe_url(d["source_url"])
         origin_cls = "sd-origin-orig" if d["kind"] == "Original PDF" else "sd-origin-rebuilt"
+        page_label = "1 page" if d["pages"] == "1" else f"{d['pages']} pages"
         pages_pill = (
-            f'<span class="sd-pill">{html.escape(d["pages"])} pages</span>'
+            f'<span class="sd-pill">{html.escape(page_label)}</span>'
             if d["pages"]
             else ""
         )
         link_html = (
-            f'<a class="sd-source-link" href="{url}" target="_blank" rel="noopener noreferrer">Source link</a>'
+            f'<a class="sd-source-link" href="{url}" target="_blank" rel="noopener noreferrer">Open source</a>'
             if url
             else '<span class="sd-missing-link">Source URL not recorded</span>'
         )
@@ -528,7 +630,7 @@ def render_documents_html(filter_text: str, collection: str) -> str:
 def build_about_html() -> str:
     member_rows = "".join(
         "<tr>"
-        f'<td><span class="sd-pill">{html.escape(mid)}</span></td>'
+        f'<td><span class="sd-doc-code">{html.escape(mid)}</span></td>'
         f"<td>{html.escape(name)}</td>"
         f'<td><span class="sd-dept">{html.escape(dept)}</span></td>'
         "</tr>"
@@ -538,8 +640,32 @@ def build_about_html() -> str:
     return f"""
 <div class="sd-about-wrap">
     <div class="sd-about-intro">
-        <h2>How SinDocQA works</h2>
-        <p>SinDocQA is a retrieval-based search interface over {DOC_COUNT_TOTAL} Sinhala reference documents. It locates the closest matching passages and links back to the original source &mdash; it never writes or invents answers.</p>
+        <span class="sd-pane-kicker">System overview</span>
+        <h2>About SinDocQA</h2>
+        <p>SinDocQA is a retrieval-based Sinhala &amp; Singlish document question-answering interface. It finds the closest matching passages directly from indexed reference documents and links back to the original source &mdash; it never invents text.</p>
+    </div>
+
+    <div class="sd-kpi-grid">
+        <div class="sd-kpi-card">
+            <span class="sd-kpi-label">Total Documents</span>
+            <strong class="sd-kpi-value">{DOC_COUNT_TOTAL}</strong>
+            <span class="sd-kpi-sub">Indexed Sinhala references</span>
+        </div>
+        <div class="sd-kpi-card">
+            <span class="sd-kpi-label">Original PDFs</span>
+            <strong class="sd-kpi-value">{DOC_COUNT_ORIG}</strong>
+            <span class="sd-kpi-sub"><code>D01&ndash;D11</code> collection</span>
+        </div>
+        <div class="sd-kpi-card">
+            <span class="sd-kpi-label">AI-Rebuilt Texts</span>
+            <strong class="sd-kpi-value">{DOC_COUNT_REBUILT}</strong>
+            <span class="sd-kpi-sub"><code>A01&ndash;A20</code> clean Unicode</span>
+        </div>
+        <div class="sd-kpi-card">
+            <span class="sd-kpi-label">Input Scripts</span>
+            <strong class="sd-kpi-value">2</strong>
+            <span class="sd-kpi-sub">Sinhala &amp; Singlish</span>
+        </div>
     </div>
 
     <div class="sd-steps-grid">
@@ -566,13 +692,13 @@ def build_about_html() -> str:
             <ul>
                 <li><strong>Singlish is weaker than Sinhala.</strong> Whenever possible, try phrasing important questions directly in Sinhala Unicode.</li>
                 <li><strong>The warning banner is imperfect</strong> and does not apply to Singlish queries.</li>
-                <li><strong>AI-rebuilt documents ({DOC_COUNT_REBUILT} files)</strong> were rebuilt cleanly to fix legacy PDF encoding defects and are clearly marked with an <em>AI-rebuilt</em> badge.</li>
+                <li><strong>AI-rebuilt documents ({DOC_COUNT_REBUILT} files)</strong> were rebuilt cleanly to fix legacy PDF encoding defects and are marked with an <em>AI-rebuilt</em> badge.</li>
                 <li><strong>Always check the original source</strong> before relying on dates, fees, rules, or legal text.</li>
             </ul>
         </div>
 
         <div class="sd-info-panel">
-            <h3>Project team</h3>
+            <h3>Project team ({len(TEAM_MEMBERS)} members)</h3>
             <table class="sd-team-table">
                 <thead>
                     <tr>
@@ -597,86 +723,96 @@ with gr.Blocks(title="SinDocQA — Sinhala Document Search") as demo:
     gr.HTML(TOPBAR_HTML)
 
     with gr.Tabs(elem_id="sd-main-tabs"):
-        # -------------------- TAB 1: SEARCH --------------------
+        # Search tab
         with gr.Tab("Search", id="search"):
             gr.HTML(HERO_HTML)
 
-            with gr.Row(elem_id="sd-search-row"):
-                question_box = gr.Textbox(
-                    placeholder="සිංහලෙන් හෝ Singlish වලින් ප්‍රශ්නයක් අසන්න...",
-                    show_label=False,
-                    lines=1,
-                    max_lines=3,
-                    scale=6,
-                    container=False,
-                    elem_id="sd-question-box",
-                )
-                clear_btn = gr.Button(
-                    "Clear",
-                    variant="secondary",
-                    scale=0,
-                    min_width=82,
-                    elem_id="sd-clear-btn",
-                )
-                search_btn = gr.Button(
-                    "Search",
-                    variant="primary",
-                    scale=0,
-                    min_width=118,
-                    elem_id="sd-search-btn",
-                )
+            with gr.Row(elem_id="sd-workspace"):
+                # Left search panel
+                with gr.Column(elem_id="sd-left-pane", scale=5, min_width=320):
+                    gr.HTML(SEARCH_PANE_HEADER_HTML)
 
-            gr.HTML('<div class="sd-micro-heading">Try an example</div>')
-            with gr.Row(elem_id="sd-examples-row"):
-                example_buttons = [
-                    gr.Button(ex, elem_classes=["sd-example-btn"], size="sm")
-                    for ex in EXAMPLES
-                ]
-
-            with gr.Row(visible=False, elem_id="sd-recent-row") as recent_row:
-                gr.HTML('<span class="sd-recent-label">Recent</span>')
-                recent_buttons = [
-                    gr.Button(
-                        "",
-                        visible=False,
-                        elem_classes=["sd-recent-btn"],
-                        size="sm",
-                    )
-                    for _ in range(MAX_RECENT)
-                ]
-
-            output_area = gr.HTML(value=INITIAL_OUTPUT_HTML, elem_id="sd-output-area")
-
-            with gr.Row(visible=False, elem_id="sd-copy-row") as copy_row:
-                copy_btn = gr.Button(
-                    "Copy best passage",
-                    variant="secondary",
-                    size="sm",
-                    elem_id="sd-copy-btn",
-                )
-
-            gr.HTML(
-                '<div class="sd-section-divider">'
-                '<span class="sd-divider-title">Browse by topic</span>'
-                '<span class="sd-divider-sub">Select a collection to run a sample search</span>'
-                "</div>"
-            )
-            topic_buttons = []
-            for row_start in (0, 3):
-                with gr.Row(elem_classes=["sd-topics-row"]):
-                    for topic in TOPICS[row_start : row_start + 3]:
-                        btn = gr.Button(
-                            f"{topic['label']}\n{topic['meta']}",
-                            elem_classes=["sd-topic-card"],
+                    with gr.Row(elem_id="sd-search-row"):
+                        question_box = gr.Textbox(
+                            placeholder="සිංහලෙන් හෝ Singlish වලින් ප්‍රශ්නයක් අසන්න...",
+                            show_label=False,
+                            lines=3,
+                            max_lines=3,
+                            scale=1,
+                            container=False,
+                            elem_id="sd-question-box",
                         )
-                        topic_buttons.append((btn, topic["query"]))
 
-        # -------------------- TAB 2: DOCUMENTS --------------------
-        with gr.Tab(f"Documents ({DOC_COUNT_TOTAL})", id="documents"):
+                    with gr.Row(elem_id="sd-search-actions"):
+                        search_btn = gr.Button(
+                            "Search",
+                            variant="primary",
+                            scale=3,
+                            elem_id="sd-search-btn",
+                        )
+                        clear_btn = gr.Button(
+                            "Clear",
+                            variant="secondary",
+                            scale=1,
+                            elem_id="sd-clear-btn",
+                        )
+
+                    gr.HTML('<div class="sd-micro-heading">Try an example</div>')
+                    with gr.Row(elem_id="sd-examples-row"):
+                        example_buttons = [
+                            gr.Button(ex, elem_classes=["sd-example-btn"], size="sm")
+                            for ex in EXAMPLES
+                        ]
+
+                    with gr.Row(visible=False, elem_id="sd-recent-row") as recent_row:
+                        gr.HTML('<span class="sd-recent-label">Recent</span>')
+                        recent_buttons = [
+                            gr.Button(
+                                "",
+                                visible=False,
+                                elem_classes=["sd-recent-btn"],
+                                size="sm",
+                            )
+                            for _ in range(MAX_RECENT)
+                        ]
+
+                    gr.HTML(
+                        '<div class="sd-section-divider">'
+                        '<span class="sd-divider-title">Browse by topic</span>'
+                        '<span class="sd-divider-sub">Run a sample search</span>'
+                        "</div>"
+                    )
+                    topic_buttons = []
+                    with gr.Row(elem_classes=["sd-topics-grid"]):
+                        for topic in TOPICS:
+                            btn = gr.Button(
+                                f"{topic['label']}\n{topic['meta']}",
+                                elem_classes=["sd-topic-card"],
+                            )
+                            topic_buttons.append((btn, topic["query"]))
+
+                # Right results panel
+                with gr.Column(elem_id="sd-right-pane", scale=7, min_width=380):
+                    output_area = gr.HTML(
+                        value=INITIAL_OUTPUT_HTML,
+                        elem_id="sd-output-area",
+                    )
+
+                    with gr.Row(visible=False, elem_id="sd-copy-row") as copy_row:
+                        copy_btn = gr.Button(
+                            "Copy best passage",
+                            variant="secondary",
+                            size="sm",
+                            elem_id="sd-copy-btn",
+                        )
+
+        # Documents tab
+        with gr.Tab("Documents", id="documents"):
             gr.HTML(
                 '<div class="sd-tab-header">'
-                "<h2>Indexed Document Library</h2>"
-                f"<p>All {DOC_COUNT_TOTAL} documents currently searched by SinDocQA: "
+                '<span class="sd-pane-kicker">Reference library</span>'
+                "<h2>Indexed Documents</h2>"
+                f"<p>Browse all {DOC_COUNT_TOTAL} documents searched by SinDocQA: "
                 f"{DOC_COUNT_ORIG} original Wikipedia PDFs (<code>D01&ndash;D11</code>) and "
                 f"{DOC_COUNT_REBUILT} clean Unicode AI-rebuilt texts (<code>A01&ndash;A20</code>, excluding <code>A11</code>). "
                 "Verify facts against the linked original source.</p>"
@@ -704,7 +840,7 @@ with gr.Blocks(title="SinDocQA — Sinhala Document Search") as demo:
                 elem_id="sd-docs-html",
             )
 
-        # -------------------- TAB 3: ABOUT --------------------
+        # About tab
         with gr.Tab("About", id="about"):
             gr.HTML(build_about_html())
 
@@ -717,13 +853,13 @@ with gr.Blocks(title="SinDocQA — Sinhala Document Search") as demo:
         fn=run_search,
         inputs=[question_box, recent_state],
         outputs=search_outputs,
-        show_progress="full",
+        show_progress="minimal",
     )
     question_box.submit(
         fn=run_search,
         inputs=[question_box, recent_state],
         outputs=search_outputs,
-        show_progress="full",
+        show_progress="minimal",
     )
     clear_btn.click(
         fn=clear_search,
@@ -743,7 +879,7 @@ with gr.Blocks(title="SinDocQA — Sinhala Document Search") as demo:
             fn=lambda h, t=ex_text: run_preset(t, h),
             inputs=[recent_state],
             outputs=preset_outputs,
-            show_progress="full",
+            show_progress="minimal",
         )
 
     for idx, btn in enumerate(recent_buttons):
@@ -751,7 +887,7 @@ with gr.Blocks(title="SinDocQA — Sinhala Document Search") as demo:
             fn=lambda h, i=idx: run_recent(i, h),
             inputs=[recent_state],
             outputs=preset_outputs,
-            show_progress="full",
+            show_progress="minimal",
         )
 
     for btn, q_text in topic_buttons:
@@ -759,7 +895,7 @@ with gr.Blocks(title="SinDocQA — Sinhala Document Search") as demo:
             fn=lambda h, t=q_text: run_preset(t, h),
             inputs=[recent_state],
             outputs=preset_outputs,
-            show_progress="full",
+            show_progress="minimal",
         )
 
     doc_filter_box.change(
