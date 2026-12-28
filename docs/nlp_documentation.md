@@ -99,7 +99,7 @@ The first run downloads the model. Every start reads and indexes all documents, 
 - AI-rebuilt documents score higher than original ones; the reason has not been tested.
 - Singlish is much weaker than Sinhala.
 - The "not sure" warning is unreliable and does not work for Singlish.
-- Robustness to questions reworded by other people has not yet been measured.
+- Rewording by other people has not been tested
 - The evidence-phrase check can count a piece as correct when the full answer is cut off.
 
 ## 9. Future work
@@ -108,3 +108,12 @@ The first run downloads the model. Every start reads and indexes all documents, 
 - Use a trained Singlish-to-Sinhala transliteration model.
 - Find a better "not sure" signal.
 - Collect new questions from real users.
+
+## 10. Robustness check (`dev`, answer in top 3)
+
+| Change | Sinhala (n=61) | Singlish (n=26) |
+|---|---|---|
+| As written | 89% | 65% |
+| One word missing | 87% | 54% |
+| One typo | 84% | 62% |
+| Word order mixed | 87% | 65% |
