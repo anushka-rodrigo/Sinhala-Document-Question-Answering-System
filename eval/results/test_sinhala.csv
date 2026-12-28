@@ -1,0 +1,4 @@
+method,n,top1,top3
+tfidf,61,61,82
+e5,61,69,90
+both,61,70,92
