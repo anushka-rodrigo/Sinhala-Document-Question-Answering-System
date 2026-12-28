@@ -1,0 +1,5 @@
+method,n,top1,top3
+no conversion,27,0,11
+sound,27,41,63
+converted,27,30,59
+converted + sound,27,37,59
