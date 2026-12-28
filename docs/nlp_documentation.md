@@ -108,6 +108,3 @@ The first run downloads the model. Every start reads and indexes all documents, 
 - Use a trained Singlish-to-Sinhala transliteration model.
 - Find a better "not sure" signal.
 - Collect new questions from real users.
-
-## 10. AI assistance
-The code and this document were developed with help from an AI assistant (Claude). Team members should review them and follow the module's disclosure rules.
