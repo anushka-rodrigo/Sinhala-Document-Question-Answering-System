@@ -1,16 +1,23 @@
 """SinDocQA search engine: the only file the app needs.
 
     from qa import ask
-    out = ask("...")   # {"not_sure": bool, "passage": str, "results": [{"doc", "text"}]}
+    out = ask("...")
+
+out = {"reply": str or None,          # greeting/help answer: show only this
+       "understood_as": str or None,  # Singlish converted to Sinhala
+       "not_sure": bool,
+       "passage": str,                # best short passage
+       "results": [{"doc", "title", "source", "page", "text"}]}
 """
 import collections, json, math, re
 from pathlib import Path
+from functools import lru_cache
 
 from rapidfuzz import fuzz, process
 from sentence_transformers import SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from eval_utils import load_docs, norm
+from eval_utils import ACCEPTED, ROOT, fitz, load_docs, norm, nows
 
 SETTINGS = Path(__file__).with_name("settings.json")
 model = SentenceTransformer("intfloat/multilingual-e5-small")
@@ -198,15 +205,79 @@ def best_passage(question_si, ids):
               model.encode("query: " + question_si, normalize_embeddings=True)
     return passages[int((spelling + meaning).argmax())]
 
+# ---------- 6. source details (title, link, page) ----------
+def read_catalog():
+    """{doc_id: {"title", "source"}} from the two catalog tables."""
+    info = {}
+    for name in ("catalog.md", "catalog_ai_rebuilt.md"):
+        header = None
+        for line in (ROOT / "data" / name).read_text(encoding="utf-8-sig").splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if "title" in cells and "source_url" in cells:
+                header = cells
+            elif header and line.startswith("|") and re.fullmatch(r"[AD]\d\d", cells[0]):
+                row = dict(zip(header, cells))
+                url = row.get("source_url", "").rstrip("$")
+                info[cells[0]] = {"title": row.get("title", ""),
+                                  "source": url if url.startswith("http") else ""}
+    return info
+
+
+@lru_cache(maxsize=None)
+def pdf_pages(doc):
+    """Text of each page, spaces removed. Only the D documents have real page numbers."""
+    files = list(ACCEPTED.glob(f"{doc}_*.pdf"))
+    if not files:
+        return []
+    with fitz.open(files[0]) as pdf:
+        return [nows(clean_text(page.get_text())) for page in pdf]
+
+
+def page_of(doc, text):
+    pages = pdf_pages(doc)
+    start = "".join(pages).find(nows(text)[:80])
+    if not pages or start < 0:
+        return None
+    total = 0
+    for number, page in enumerate(pages, 1):
+        total += len(page)
+        if start < total:
+            return number
+
+
+def result(i):
+    doc, text = pieces[i]
+    info = CATALOG.get(doc, {"title": "", "source": ""})
+    return {"doc": doc, "title": info["title"], "source": info["source"],
+            "page": page_of(doc, text), "text": text}
+
+
+CATALOG = read_catalog()
+
+# ---------- 7. the function the app calls ----------
+RULES = [
+    (r"(hi|hello|hey|ayubowan|ආයුබෝවන්)", "ආයුබෝවන්! ලේඛන පිළිබඳ ප්‍රශ්නයක් අසන්න."),
+    (r"(thanks|thank you|sthuthi|istuti|ස්ත[ුූ]තියි)", "සතුටුයි! තවත් ප්‍රශ්නයක් තිබේ නම් අසන්න."),
+    (r"(help|udaw|උදව්)", "සිංහලෙන් හෝ Singlish වලින් ප්‍රශ්නයක් ටයිප් කරන්න."),
+]
+
 
 def ask(q):
-    if not q.strip():
-        return {"not_sure": False, "passage": "", "results": []}
+    out = {"reply": None, "understood_as": None, "not_sure": False, "passage": "", "results": []}
+    text = q.strip().lower().strip(" .!?")
+    if not text:
+        return out
+    for pattern, reply in RULES:                    # greetings, thanks, help: no search
+        if re.fullmatch(pattern, text):
+            return {**out, "reply": reply}
     ids = search(q)
-    question_si = q if is_sinhala(q) else to_sinhala(q)
-    return {"not_sure": not_sure(q),
-            "passage": best_passage(question_si, ids),
-            "results": [{"doc": pieces[i][0], "text": pieces[i][1]} for i in ids]}
+    question_si = q
+    if not is_sinhala(q):
+        question_si = out["understood_as"] = to_sinhala(q)
+    out["not_sure"] = not_sure(q)
+    out["passage"] = best_passage(question_si, ids)
+    out["results"] = [result(i) for i in ids]
+    return out
 
 
 build()

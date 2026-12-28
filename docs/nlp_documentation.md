@@ -16,6 +16,8 @@ src/settings.json       "not sure" limits
 notebooks/01_retrieval.ipynb     early experiments
 notebooks/02_experiments.ipynb   dev result tables
 notebooks/03_final_test.ipynb    final test tables
+notebooks/04_different_wording_evaluation.ipynb   robustness check
+notebooks/05_bm25.ipynb          BM25 baseline
 eval/results/           result tables as CSV
 app/app.py              user interface (to be built)
 ```
@@ -60,6 +62,7 @@ Size 700 was kept: it was best for Singlish, and larger pieces contain the evide
 ## 6. Final results on `test`
 | Sinhala (n=61) | Top 1 | Top 3 |
 |---|---|---|
+| BM25 (baseline) | 75% | 90% |
 | TF-IDF | 61% | 82% |
 | e5 | 69% | 90% |
 | Combined | 70% | 92% |
@@ -81,6 +84,16 @@ Size 700 was kept: it was best for Singlish, and larger pieces contain the evide
 - Best passage contains the evidence: Sinhala 70%, Singlish 30%.
 - Not sure: warned on 7 of 14 unanswerable questions and wrongly on 8 of 61 answerable ones.
 
+BM25 is close to the combined method on `test` (higher at top 1, slightly lower at top 3). On `dev` it scored 54% top 1 and 77% top 3. The combined method was kept because it was chosen on `dev`.
+
+## Robustness check (`dev`, answer in top 3)
+| Change to the question | Sinhala (n=61) | Singlish (n=26) |
+|---|---|---|
+| As written | 89% | 65% |
+| One word missing | 87% | 54% |
+| One typo | 84% | 62% |
+| Word order mixed | 87% | 65% |
+
 ## 7. How to run
 ```
 pip install -r requirements.txt
@@ -89,7 +102,7 @@ pip install -r requirements.txt
 import sys
 sys.path.insert(0, "src")      # from the project folder
 from qa import ask
-out = ask("your question")     # {"not_sure", "passage", "results": [{"doc", "text"}]}
+out = ask("your question")     # {"not_sure", "passage", "results": [{"doc", "title", "source", "page", "text"}]}
 ```
 The first run downloads the model. Every start reads and indexes all documents, so it takes a while.
 
@@ -99,21 +112,13 @@ The first run downloads the model. Every start reads and indexes all documents, 
 - AI-rebuilt documents score higher than original ones; the reason has not been tested.
 - Singlish is much weaker than Sinhala.
 - The "not sure" warning is unreliable and does not work for Singlish.
-- Rewording by other people has not been tested
+- Rewording by other people has not been tested.
+- Page numbers exist only for the PDF documents.
 - The evidence-phrase check can count a piece as correct when the full answer is cut off.
 
 ## 9. Future work
-- Compare with BM25 and larger embedding models.
+- Compare with larger embedding models.
 - Rerank the top results with a second model.
 - Use a trained Singlish-to-Sinhala transliteration model.
 - Find a better "not sure" signal.
 - Collect new questions from real users.
-
-## 10. Robustness check (`dev`, answer in top 3)
-
-| Change | Sinhala (n=61) | Singlish (n=26) |
-|---|---|---|
-| As written | 89% | 65% |
-| One word missing | 87% | 54% |
-| One typo | 84% | 62% |
-| Word order mixed | 87% | 65% |

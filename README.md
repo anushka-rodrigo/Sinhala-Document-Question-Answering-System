@@ -1,144 +1,70 @@
 # Sinhala Document Question Answering System (SinDocQA)
 
-SinDocQA is a web app where you ask a question about a set of Sinhala documents, in **Sinhala** or in **Singlish** (Sinhala typed in English letters), and it shows the passages most likely to contain the answer, with the **document name and page number** so you can check the source.
+Ask a question about a set of Sinhala documents, in **Sinhala** or **Singlish** (Sinhala typed in English letters), and get the passages most likely to contain the answer, with their source.
 
-It is a **retrieval-based** system: it finds and shows existing text from the documents. It does not generate or rephrase answers, and nothing is trained (no GPU needed).
+It is **retrieval-based**: it shows existing text and does not write answers. No model is trained and no GPU is needed.
 
-## Example
+**Status:** the search engine (`src/qa.py`) is complete. The web app (`app/app.py`) is in development.
 
-**Sinhala question**
+## Setup
 
-```
-විභාගයට ලියාපදිංචි වෙන්නේ කොහොමද?
-```
-
-**Singlish question**
-
-```
-vibhagayata liyapadinchi wenne kohomada
+```bash
+conda env create -f environment.yml
+conda activate sindocqa
 ```
 
-The app replies with `Understood as: විභාගයට ලියාපදිංචි වෙන්නේ කොහොමද`, then the top 3 matching Sinhala passages, each with document name, page and score. If nothing matches well, it says it could not find a confident answer instead of showing a random passage.
+The embedding model is downloaded on first use.
 
-## Features
+## Usage
 
-- Text extraction from Sinhala PDFs (PyMuPDF) and UTF-8 `.txt` files, with page numbers kept
-- Cleaning: removal of repeated headers and footers, Unicode-safe normalization for Sinhala
-- Paragraph-first chunking (about 300-800 characters) with sentence overlap
-- **Hybrid retrieval**: character n-gram TF-IDF + multilingual embeddings (`intfloat/multilingual-e5-small`), merged with Reciprocal Rank Fusion (RRF)
-- **Singlish input**: rule-based romanization, spelling "skeleton" and fuzzy matching against the library vocabulary, plus a glossary for English words
-- Confidence threshold tuned on dev questions, including out-of-scope ones
-- Simple rule layer (regex) for greetings, thanks and help
-- Gradio web interface
+From the project folder:
+
+```python
+import sys
+sys.path.insert(0, "src")
+from qa import ask
+
+out = ask("your question")
+```
+
+`ask()` returns `not_sure` (bool), `passage` (short best passage) and `results`, a list of up to 3 items with `doc`, `title`, `source`, `page` and `text`. `page` is `None` for the AI-rebuilt documents.
 
 ## How it works
 
-**Offline (once per document)**
+1. Documents are cleaned and cut into pieces of about 700 characters.
+2. Sinhala questions: character n-gram TF-IDF and `multilingual-e5-small`, merged by reciprocal rank fusion.
+3. Singlish questions: word-by-word conversion to Sinhala plus sound-based matching.
+4. Near-duplicate pieces are removed, and a best passage is picked.
+5. A "not sure" flag is set for weak Sinhala matches.
 
-1. Text extraction
-2. Cleaning and preprocessing
-3. Chunking
-4. Indexing: TF-IDF matrix, embedding vectors, Singlish word list
+## Results on the test set
 
-**Online (every question)**
+| Method | Questions | Top 1 | Top 3 |
+|---|---|---|---|
+| BM25, Sinhala | 61 | 75% | 90% |
+| TF-IDF, Sinhala | 61 | 61% | 82% |
+| e5, Sinhala | 61 | 69% | 90% |
+| TF-IDF + e5, Sinhala | 61 | 70% | 92% |
+| Final Singlish method | 27 | 37% | 59% |
 
-5. Rule layer (greetings, thanks, help)
-6. Singlish detection and conversion to Sinhala
-7. Question normalization
-8. Hybrid passage retrieval (TF-IDF + embeddings, merged with RRF)
-9. Confidence check against a threshold
-10. Show top 3 passages with source document and page
+The "not sure" flag caught 7 of 14 unanswerable Sinhala questions and wrongly flagged 8 of 61 answerable ones. Full details are in `docs/nlp_documentation.md`.
 
 ## Repository structure
 
 ```
-Sinhala-Document-Question-Answering-System/
-├── README.md
-├── requirements.txt
-├── app.py                 # Gradio app
-├── src/
-│   ├── extract.py         # text extraction + cleaning
-│   ├── chunk.py           # chunking
-│   ├── index.py           # TF-IDF + embeddings index
-│   ├── search.py          # retrieval, RRF, threshold
-│   └── singlish.py        # Singlish converter
-├── data/
-│   ├── raw/               # original documents
-│   └── processed/         # chunks.json, embeddings.npy, tfidf (generated)
-├── eval/
-│   ├── questions.csv      # test questions
-│   └── evaluate.py
-└── docs/                  # report, slides, screenshots
+app/          web app
+src/          search engine and helpers
+notebooks/    experiments and result tables
+data/         documents and catalogs
+eval/         questions and results
+docs/         plan and documentation
 ```
 
-## Installation
+## Limitations
 
-Requires Python 3.11 and conda.
-
-```bash
-git clone https://github.com/<username>/Sinhala-Document-Question-Answering-System.git
-cd Sinhala-Document-Question-Answering-System
-
-conda create -n sindocqa python=3.11 -y
-conda activate sindocqa
-
-pip install pymupdf scikit-learn rank_bm25 gradio pandas numpy rapidfuzz
-pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install sentence-transformers
-```
-
-Or install the pinned versions directly:
-
-```bash
-pip install -r requirements.txt
-```
-
-The embedding model (about 470 MB) is downloaded automatically the first time it is used and then cached. It is not stored in this repository.
-
-Quick check:
-
-```bash
-python -c "import pymupdf, sklearn, gradio; print('ok')"
-```
-
-## Usage
-
-1. Put your Sinhala documents (text-based PDFs or UTF-8 `.txt`) in `data/raw/`.
-2. Build the index (extract, clean, chunk, index):
-3. Start the app:
-
-   ```bash
-   python app.py
-   ```
-
-   Then open the local link shown in the terminal (usually `http://127.0.0.1:7860`).
-
-4. Evaluate on the test questions:
-
-   ```bash
-   python eval/evaluate.py
-   ```
-
-## Evaluation
-
-Questions are written by people (about 100, roughly 20% out-of-scope, plus about 30 Singlish questions), split into **dev** (for tuning) and **test** (used once for the reported numbers). A question counts as answered if a correct passage is in the top 3. Target: **at least 75% top-3 on Sinhala test questions**. Singlish is reported separately.
-
-| Method | Top-1 | Top-3 | Out-of-scope rejected |
-|---|---|---|---|
-| Char n-gram TF-IDF | TBD | TBD | TBD |
-| Embeddings | TBD | TBD | TBD |
-| Hybrid (RRF), Sinhala questions | TBD | TBD | TBD |
-| Hybrid (RRF), Singlish questions | TBD | TBD | TBD |
-
-## Scope and limitations
-
-- It finds passages; it does not understand, reason or write answers.
-- Works best on clear, text-based Unicode Sinhala documents. Scanned PDFs (OCR), tables, charts and images are out of scope.
-- Many Sinhala PDFs use legacy font encodings and extract as garbage; every document is checked for a Sinhala ratio of at least 0.5 before use.
-- Embedding quality for Sinhala varies and is measured on our own test set.
-- Accuracy numbers come from about 100 questions we wrote ourselves, so they are indicative, not definitive.
-- Singlish only works for words that appear in the document library or the common-word list. Unknown words and English words stay as typed (a glossary covers common ones).
-- Results are the system's best match. Always check the cited source.
+- Singlish is much weaker than Sinhala.
+- The "not sure" flag is unreliable and does not apply to Singlish.
+- Results are the best match, so always check the source.
 
 ## Group members
 
