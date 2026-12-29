@@ -383,16 +383,6 @@ def render_output(out: dict) -> tuple[str, bool]:
     status_label = f"{len(results)} matching excerpt" + ("" if len(results) == 1 else "s") if results else "No matches"
     blocks = [_answer_head(status_label)]
 
-    # Singlish conversion preview
-    understood_as = (out.get("understood_as") or "").strip()
-    if understood_as:
-        blocks.append(
-            '<div class="sd-understood">'
-            '<span class="sd-understood-label">Understood as</span>'
-            f'<span class="sd-understood-text">{html.escape(understood_as)}</span>'
-            "</div>"
-        )
-
     # Low-confidence warning
     if out.get("not_sure"):
         blocks.append(
@@ -672,7 +662,7 @@ def build_about_html() -> str:
         <div class="sd-step-card">
             <div class="sd-step-num">01</div>
             <h3>Ask in Sinhala or Singlish</h3>
-            <p>Type naturally in Sinhala Unicode or romanised Singlish. When Singlish is used, the app displays how your query was understood in Sinhala.</p>
+            <p>Type naturally in Sinhala Unicode or romanised Singlish to search across the indexed reference documents.</p>
         </div>
         <div class="sd-step-card">
             <div class="sd-step-num">02</div>
