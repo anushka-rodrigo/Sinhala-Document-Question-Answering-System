@@ -153,7 +153,7 @@ SINGLISH_COMMON = {
 
 # High-frequency Sinhala question and function words excluded from coverage checks
 SI_STOP_PREFIXES = {
-    "මොනව", "කොහො", "කීයද", "කවදා", "කවුද", "කුමක", "මොන", "කොහේ",
+    "මොනව", "කොහො", "කීයද", "කවදා", "කවුද", "කුමක", "මොන", "කොහේ", "මොකක", "කොපම",
     "සඳහා", "පිළි", "වලට", "වලි", "එකක", "එකේ", "එකට", "එක", "මේ",
     "කරන", "වෙන", "වෙලා", "තියෙ", "පුළු", "ඕනෑ", "ඕන", "අද",
     "සහ", "හෝ", "යටත", "ගැන", "කියල", "දෙවල", "වගේ", "අවශ", "ලබා",
@@ -388,14 +388,31 @@ def rerank(question_si, cand_ids):
     return sorted(zip(cand_ids, [float(s) for s in scores]), key=lambda x: x[1], reverse=True)
 
 
-def search(q, k=3, pool=10):
+def _search(q, k=3, pool=10):
+    """Return the normalized question and only passages with matching evidence."""
     si_mode = is_sinhala(q)
     question_si = q if si_mode else to_sinhala(q)
-    q_si_vec = _encode_query(question_si) if question_si.strip() else None
+    if not any(c.isalpha() for c in question_si):
+        return question_si, []
+
+    q_si_vec = _encode_query(question_si)
     order = both(q, q_si_vec) if si_mode else singlish(q, question_si, q_si_vec)
     cand_ids = drop_repeats(order, k=pool)
-    ranked = rerank(question_si, cand_ids)
-    return [i for i, _ in ranked[:k]]
+    limits = _load_settings()
+    ids = []
+    for i, score in rerank(question_si, cand_ids):
+        # All three signals must support the same chunk. A different chunk's
+        # high similarity cannot justify displaying this one.
+        overlap = coverage(question_si, i)
+        if (overlap >= limits.get("cover_limit", 0.10)
+                and score >= _rerank_limit(si_mode, limits, overlap)
+                and vectors[i] @ q_si_vec >= limits.get("e5_limit", 0.80)):
+            ids.append(i)
+    return question_si, ids[:k]
+
+
+def search(q, k=3, pool=10):
+    return _search(q, k, pool)[1]
 
 
 # ---------- 5. "not sure" and best passage ----------
@@ -403,14 +420,13 @@ def e5_score(q, q_vec=None):
     return float(e5_scores(q, q_vec).max())
 
 
-def coverage(q):
-    top = " ".join(norm(pieces[i][1]) for i in tfidf(q)[:3])
-    raw_words = [w[:4] for w in norm(q).split() if len(w) >= 2]
-    words = [w for w in raw_words if w not in SI_STOP_PREFIXES]
-    if not words:
-        words = raw_words
+def coverage(q, piece_id=None):
+    """IDF-weighted query prefix coverage. Experiments can still use the top three."""
+    ids = tfidf(q)[:3] if piece_id is None else [piece_id]
+    top = " " + " ".join(norm(pieces[i][1]) for i in ids)
+    words = [w[:4] for w in norm(q).split() if len(w) >= 2 and w[:4] not in SI_STOP_PREFIXES]
     weights = [math.log((len(pieces) + 1) / (word_counts[w] + 1)) for w in words]
-    return sum(x for w, x in zip(words, weights) if w in top) / (sum(weights) or 1)
+    return sum(x for w, x in zip(words, weights) if " " + w in top) / (sum(weights) or 1)
 
 
 def _load_settings():
@@ -419,16 +435,20 @@ def _load_settings():
     return {}
 
 
+def _rerank_limit(si_mode, limits, overlap):
+    if si_mode:
+        return limits.get("rerank_limit_si", -1.0)
+    # Transliteration can lower reranker scores even when key terms match.
+    if overlap >= limits.get("strong_cover_sg", 0.30):
+        return limits.get("rerank_limit_sg_strong_cover", -2.5)
+    return limits.get("rerank_limit_sg", -1.5)
+
+
 def not_sure(q, top_rerank_score=None):
-    limits = _load_settings()
-    si_mode = is_sinhala(q)
-    if top_rerank_score is not None:
-        key = "rerank_limit_si" if si_mode else "rerank_limit_sg"
-        default_limit = -2.25 if si_mode else -1.5
-        return top_rerank_score < limits.get(key, default_limit)
-    if not si_mode or not limits:
-        return False
-    return e5_score(q) < limits.get("e5_limit", 0.831) or coverage(q) < limits.get("cover_limit", 0.283)
+    """A low score can rule out an answer, but a high score alone cannot confirm it."""
+    if top_rerank_score is not None and top_rerank_score < _rerank_limit(is_sinhala(q), _load_settings(), 1.0):
+        return True
+    return not search(q, k=1)
 
 
 def best_passage(question_si, ids):
@@ -511,19 +531,13 @@ def ask(q):
         if re.fullmatch(pattern, text):
             return {**out, "reply": reply}
 
-    si_mode = is_sinhala(q)
-    question_si = q if si_mode else to_sinhala(q)
-    if not si_mode:
+    question_si, ids = _search(q)
+    if not is_sinhala(q):
         out["understood_as"] = question_si
+    if not ids:
+        out["not_sure"] = True
+        return out
 
-    q_si_vec = _encode_query(question_si) if question_si.strip() else None
-    order = both(q, q_si_vec) if si_mode else singlish(q, question_si, q_si_vec)
-    cand_ids = drop_repeats(order, k=10)
-    ranked = rerank(question_si, cand_ids)
-    ids = [i for i, _ in ranked[:3]]
-    top_score = ranked[0][1] if ranked else -10.0
-
-    out["not_sure"] = not_sure(q, top_rerank_score=top_score)
     out["passage"] = best_passage(question_si, ids)
     out["results"] = [result(i) for i in ids]
     return out

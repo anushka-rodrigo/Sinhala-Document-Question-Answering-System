@@ -379,18 +379,21 @@ def render_output(out: dict) -> tuple[str, bool]:
             False,
         )
 
+    if out.get("not_sure"):
+        return (
+            '<div class="sd-output-wrap">'
+            f"{_answer_head('No matches')}"
+            '<div class="sd-warning">'
+            '<span class="sd-warn-icon" aria-hidden="true">!</span>'
+            "<span>No sufficiently relevant passage was found in the indexed documents. "
+            "Try rephrasing the question or ask about a topic covered by the reference library.</span>"
+            "</div></div>",
+            False,
+        )
+
     results = out.get("results") or []
     status_label = f"{len(results)} matching excerpt" + ("" if len(results) == 1 else "s") if results else "No matches"
     blocks = [_answer_head(status_label)]
-
-    # Low-confidence warning
-    if out.get("not_sure"):
-        blocks.append(
-            '<div class="sd-warning">'
-            '<span class="sd-warn-icon" aria-hidden="true">!</span>'
-            "<span>The documents may not contain this answer. Please verify the excerpts below against their original sources.</span>"
-            "</div>"
-        )
 
     # Best passage card
     passage = (out.get("passage") or "").strip()
