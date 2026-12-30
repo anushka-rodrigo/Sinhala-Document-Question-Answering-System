@@ -73,3 +73,15 @@ class MultipleAnswerTests(unittest.TestCase):
         self.assertFalse(answer["partial"])
         self.assertEqual(answer["results"], [])
         self.assertEqual(answer["passage"], "")
+
+    def test_unresolved_followup_parts_are_not_counted_as_answered(self):
+        mixed = qa.ask("passport eka ganna kohomada? ඒකට ගාස්තුව කීයද?")
+        self.assertFalse(mixed["not_sure"])
+        self.assertTrue(mixed["partial"])
+        self.assertEqual(mixed["parts"][1]["not_sure"], True)
+
+        both_unresolved = qa.ask("ඒකට ගාස්තුව කීයද? ඒකේ උස කීයද?")
+        self.assertTrue(both_unresolved["not_sure"])
+        self.assertFalse(both_unresolved["partial"])
+        self.assertEqual(both_unresolved["results"], [])
+        self.assertEqual(both_unresolved["passage"], "")

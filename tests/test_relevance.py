@@ -123,3 +123,16 @@ class RelevanceTests(unittest.TestCase):
         with patch.object(qa, "_search") as search:
             self.assertTrue(qa.ask("ආයුබෝවන්!")["reply"])
             search.assert_not_called()
+
+    def test_english_ordinals_and_percentages_are_preserved(self):
+        self.assertEqual(qa.to_sinhala("15% tax"), "15% බදු")
+        first = qa.ask("2018 webometrics 1st place")
+        self.assertFalse(first["not_sure"])
+        self.assertEqual(first["answer"], "පේරාදෙණිය විශ්වවිද්‍යාලය")
+        second = qa.ask("2018 webometrics 2nd place university")
+        self.assertFalse(second["not_sure"])
+        self.assertEqual(second["answer"], "කොළඹ විශ්වවිද්‍යාලය")
+        world = qa.ask("2018 webometrics world 1st place")
+        self.assertTrue(world["not_sure"])
+        self.assertTrue(qa.ask("???")["not_sure"])
+        self.assertFalse(qa.ask("")["not_sure"])

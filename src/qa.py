@@ -357,7 +357,7 @@ def _translate_token(token, mixed):
         return ENGLISH[w]
     if w in SINGLISH_COMMON:
         return SINGLISH_COMMON[w]
-    if w.isdigit() or (mixed and (token.isupper() or w in corpus_latin)):
+    if w.isdigit() or w.endswith("%") or re.fullmatch(r"\d+(?:st|nd|rd|th)", w) or (mixed and (token.isupper() or w in corpus_latin)):
         return token
     if w in corpus_latin:
         return w.upper() if len(w) <= 5 else w
@@ -384,7 +384,7 @@ def to_sinhala(q):
         # Retain explicit aliases such as "(Libero)" for evidence matching.
         return re.sub(r"\([a-zA-Z]+\)|[a-zA-Z0-9]+",
                       lambda m: m[0] if m[0].startswith("(") else _translate_token(m[0], True), q)
-    tokens = re.findall(r"[a-zA-Z0-9]+|[\u0d80-\u0dff\u200d]+", q)
+    tokens = re.findall(r"\d+%|[a-zA-Z0-9]+|[\u0d80-\u0dff\u200d]+", q)
     return " ".join(_translate_token(w, False) for w in tokens)
 
 
@@ -413,6 +413,8 @@ def drop_repeats(order, k=3, max_shared=0.4):
             i += 1
             text = pieces[i][1]
         parts = set(split_sentences(text))
+        if not parts:
+            continue
         if len(parts & seen) / len(parts) <= max_shared:
             chosen.append(i)
             seen |= parts
@@ -649,7 +651,7 @@ def _ask_one(q, context=None):
            "context": context}
     text = q.strip().lower().strip(" .!?")
     if not text:
-        return out
+        return {**out, "not_sure": True} if q.strip() else out
     for pattern, reply in RULES:                    # greetings, thanks, help: no search
         if re.fullmatch(pattern, text):
             return {**out, "reply": reply}
@@ -701,7 +703,7 @@ def ask(q, context=None):
         return _ask_one(q, context=context)
 
     parts = [{"question": question, **_ask_one(question)} for question in questions]
-    supported = [part for part in parts if part["passage"] or part["reply"]]
+    supported = [part for part in parts if not part["not_sure"] and (part["passage"] or part["reply"])]
     # Keep the aggregate useful for callers that don't render the individual
     # sections. Each passage contributes its own source, even for a long list.
     sources = []
