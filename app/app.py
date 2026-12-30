@@ -66,11 +66,8 @@ TEAM_MEMBERS = [
 
 COPY_JS = """
 () => {
-    const text = Array.from(document.querySelectorAll('.sd-passage-text'), el => {
-        const question = el.closest('.sd-question-part')?.querySelector('h3');
-        const passage = (el.innerText || el.textContent || '').trim();
-        return question ? question.textContent + '\\n' + passage : passage;
-    }).join('\\n\\n');
+    const el = document.querySelector('.sd-passage-text');
+    const text = el ? (el.innerText || el.textContent || '').trim() : '';
     if (!text) return;
 
     const markCopied = () => {
@@ -371,30 +368,17 @@ def _answer_head(status_text: str) -> str:
 
 def render_output(out: dict) -> tuple[str, bool]:
     """Return (html, has_best_passage)."""
-    parts = out.get("parts")
-    if not parts:
-        return _render_single(out)
-    answered = sum(not part["not_sure"] for part in parts)
-    blocks = [_answer_head(f"{answered} of {len(parts)} answered")]
-    has_passage = False
-    for index, part in enumerate(parts, 1):
-        body, can_copy = _render_single(part, grouped=True)
-        has_passage |= can_copy
-        blocks.append(
-            '<section class="sd-question-part">'
-            f'<h3>{index}. {html.escape(part["question"])}</h3>'
-            f'{body}</section>'
-        )
-    return f'<div class="sd-output-wrap">{"".join(blocks)}</div>', has_passage
-
-
-def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
+    resolved = out.get("resolved_question")
+    context_note = (
+        f'<div class="sd-followup">Searched for <strong>{html.escape(resolved)}</strong></div>'
+        if resolved else ""
+    )
     # Show only reply for greetings, thanks, or help prompts
     reply = (out.get("reply") or "").strip()
     if reply:
         return (
             '<div class="sd-output-wrap">'
-            f"{'' if grouped else _answer_head('Reply')}"
+            f"{_answer_head('Reply')}"
             f'<div class="sd-reply-card">{html.escape(reply)}</div>'
             "</div>",
             False,
@@ -403,7 +387,8 @@ def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
     if out.get("not_sure"):
         return (
             '<div class="sd-output-wrap">'
-            f"{'<strong>No matches</strong>' if grouped else _answer_head('No matches')}"
+            f"{_answer_head('No matches')}"
+            f"{context_note}"
             '<div class="sd-warning">'
             '<span class="sd-warn-icon" aria-hidden="true">!</span>'
             "<span>No sufficiently relevant passage was found in the indexed documents. "
@@ -414,7 +399,9 @@ def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
 
     results = out.get("results") or []
     status_label = f"{len(results)} matching excerpt" + ("" if len(results) == 1 else "s") if results else "No matches"
-    blocks = [] if grouped else [_answer_head(status_label)]
+    blocks = [_answer_head(status_label)]
+    if context_note:
+        blocks.append(context_note)
 
     # Keep the raw evidence row below a formatted table answer.
     ranking = out.get("ranking")
@@ -437,12 +424,6 @@ def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
 
     # Top matching excerpts
     if results:
-        if grouped:
-            docs = ", ".join(dict.fromkeys(item["doc"] for item in results))
-            blocks.append(
-                '<details class="sd-part-sources">'
-                f'<summary>View sources · {html.escape(docs)}</summary>'
-            )
         blocks.append(
             '<div class="sd-results-heading">'
             f'<span>{"Source row" if ranking else "Top results"}</span>'
@@ -491,10 +472,7 @@ def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
                 "</article>"
             )
 
-        if grouped:
-            blocks.append("</details>")
-
-    if not passage and not results:
+    if len(blocks) == 1:
         return (
             '<div class="sd-output-wrap">'
             f"{_answer_head('No matches')}"
@@ -526,7 +504,7 @@ def _push_history(history: list[str], query: str) -> list[str]:
     return [query, *clean][:MAX_RECENT]
 
 
-def run_search(question: str, history: list[str]):
+def run_search(question: str, history: list[str], context=None):
     q = (question or "").strip()
     if not q:
         empty_html = (
@@ -543,11 +521,15 @@ def run_search(question: str, history: list[str]):
             gr.update(visible=False),
             history or [],
             *_recent_updates(history or []),
+            context,
         )
 
     try:
-        rendered, has_passage = render_output(ask(q))
-        new_history = _push_history(history, q)
+        out = ask(q, context=context)
+        rendered, has_passage = render_output(out)
+        # Recent buttons must replay the original subject after a topic switch.
+        new_history = _push_history(history, out.get("resolved_question", q))
+        context = out["context"]
     except Exception:
         rendered = (
             '<div class="sd-output-wrap">'
@@ -565,6 +547,7 @@ def run_search(question: str, history: list[str]):
         gr.update(visible=has_passage),
         new_history,
         *_recent_updates(new_history),
+        context,
     )
 
 
@@ -582,6 +565,7 @@ def run_recent(idx: int, history: list[str]):
             gr.update(),
             items,
             *_recent_updates(items),
+            gr.update(),
         )
     return run_preset(items[idx], items)
 
@@ -593,6 +577,7 @@ def clear_search(history: list[str]):
         gr.update(visible=False),
         history or [],
         *_recent_updates(history or []),
+        None,
     )
 
 
@@ -748,6 +733,7 @@ def build_about_html() -> str:
 
 with gr.Blocks(title="SinDocQA — Sinhala Document Search") as demo:
     recent_state = gr.State([])
+    context_state = gr.State(None)
 
     gr.HTML(TOPBAR_HTML)
 
@@ -829,7 +815,7 @@ with gr.Blocks(title="SinDocQA — Sinhala Document Search") as demo:
 
                     with gr.Row(visible=False, elem_id="sd-copy-row") as copy_row:
                         copy_btn = gr.Button(
-                            "Copy answers",
+                            "Copy best passage",
                             variant="secondary",
                             size="sm",
                             elem_id="sd-copy-btn",
@@ -875,18 +861,18 @@ with gr.Blocks(title="SinDocQA — Sinhala Document Search") as demo:
 
     gr.HTML(FOOTER_HTML)
 
-    search_outputs = [output_area, copy_row, recent_state, recent_row, *recent_buttons]
+    search_outputs = [output_area, copy_row, recent_state, recent_row, *recent_buttons, context_state]
     preset_outputs = [question_box, *search_outputs]
 
     search_btn.click(
         fn=run_search,
-        inputs=[question_box, recent_state],
+        inputs=[question_box, recent_state, context_state],
         outputs=search_outputs,
         show_progress="minimal",
     )
     question_box.submit(
         fn=run_search,
-        inputs=[question_box, recent_state],
+        inputs=[question_box, recent_state, context_state],
         outputs=search_outputs,
         show_progress="minimal",
     )
