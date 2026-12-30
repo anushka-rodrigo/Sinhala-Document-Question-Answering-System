@@ -395,14 +395,20 @@ def render_output(out: dict) -> tuple[str, bool]:
     status_label = f"{len(results)} matching excerpt" + ("" if len(results) == 1 else "s") if results else "No matches"
     blocks = [_answer_head(status_label)]
 
-    # Best passage card
-    passage = (out.get("passage") or "").strip()
+    # Keep the raw evidence row below a formatted table answer.
+    ranking = out.get("ranking")
+    passage = (out.get("answer") or out.get("passage") or "").strip()
     if passage:
+        heading = "Best passage"
+        note = "Direct excerpt from source text"
+        if ranking:
+            heading = "Answer"
+            note = f'{ranking["year"]} Webometrics · ශ්‍රී ලංකාවේ {ranking["place"]} වැනි ස්ථානය'
         blocks.append(
             '<div class="sd-passage-card">'
             '<div class="sd-passage-top">'
-            '<span class="sd-section-tag">Best passage</span>'
-            '<span class="sd-passage-note">Direct excerpt from source text</span>'
+            f'<span class="sd-section-tag">{heading}</span>'
+            f'<span class="sd-passage-note">{html.escape(note)}</span>'
             "</div>"
             f'<p class="sd-passage-text">{html.escape(passage)}</p>'
             "</div>"
@@ -412,8 +418,8 @@ def render_output(out: dict) -> tuple[str, bool]:
     if results:
         blocks.append(
             '<div class="sd-results-heading">'
-            "<span>Top results</span>"
-            f'<span class="sd-results-sub">{len(results)} excerpts</span>'
+            f'<span>{"Source row" if ranking else "Top results"}</span>'
+            f'<span class="sd-results-sub">{status_label}</span>'
             "</div>"
         )
         for idx, item in enumerate(results, 1):

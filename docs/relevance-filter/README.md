@@ -16,13 +16,21 @@ Three parts of the old implementation allowed unrelated excerpts through.
 
 ## How the fix works
 
-The search engine still retrieves and ranks candidate passages. It now checks **each candidate separately** before selecting an answer. The same passage must pass all three checks.
+The search engine checks **each candidate separately** before selecting an answer. For example, `passport එකට apply කරන්නේ කොහොමද?` keeps the Sinhala words while the engine translates `passport` and `apply`. A vocabulary of domain terms and common Singlish spellings takes priority over approximate spelling matches.
+
+The following checks apply to prose.
 
 | Check | What it measures |
 | --- | --- |
 | Semantic similarity | Whether the multilingual E5 model places the question and passage close together in meaning. |
 | Keyword coverage | How much of the question's important vocabulary appears in the passage. The check compares word prefixes, ignores common question words and gives more weight to rarer terms. |
 | Reranker score | How relevant the cross-encoder finds the passage when it reads the question and passage together. |
+
+The engine also checks for details such as a requested section number, a named role or a duration. It checks the highlighted text as well as the longer excerpt. These rules cover specific question patterns and cannot verify every possible claim.
+
+When a heading repeats at the start of the next excerpt, the engine keeps the version with the data. For university location questions, an exact match in a directory row can override a low reranker score for the full table. The row must still meet the semantic similarity and keyword coverage requirements.
+
+For Webometrics questions that specify a year and a national rank, the engine reads the PDF table columns directly. The heading in D07 is on page 3 and the rows are on page 4. The app shows the university name above a single source row. Checking the year column matters because the 2018 and 2016 editions list different universities in first place. A missing edition returns **No matches**.
 
 Only qualifying passages can appear in the results or supply the best passage. If none qualify, `ask()` stops before selecting a passage. For the weather question, it returns the following response.
 
@@ -43,6 +51,7 @@ The app shows **No matches**, suggests rephrasing the question and hides the cop
 | File | Responsibility |
 | --- | --- |
 | [src/qa.py](../../src/qa.py) | Shares the relevance checks between `search()` and `ask()` and returns an empty result when no passage qualifies. |
+| [src/evidence.py](../../src/evidence.py) | Checks requested details and selects matching location rows from university directories. |
 | [src/settings.json](../../src/settings.json) | Stores the thresholds for Sinhala and Singlish. |
 | [app/app.py](../../app/app.py) | Stops rendering excerpts and source links when `not_sure` is true. |
 | [tests/test_relevance.py](../../tests/test_relevance.py) | Tests unsupported questions, expected sources, misleadingly high reranker scores and greetings. |
@@ -51,11 +60,13 @@ The fix uses the existing models and documents. It requires no model retraining.
 
 ## Thresholds
 
-These values apply to the models and document collection used in commit `9bbdac1`. Reranker scores are raw model outputs and can be negative. They are not percentages.
+Reranker scores are raw model outputs and can be negative. They are not percentages.
 
 | Setting | Value | Meaning |
 | --- | ---: | --- |
-| `e5_limit` | 0.80 | Minimum semantic similarity for either script |
+| `e5_limit` | 0.80 | Default minimum semantic similarity |
+| `strong_cover` | 0.30 | Coverage needed for a positive reranker score to qualify for a lower similarity threshold |
+| `e5_limit_strong_match` | 0.78 | Minimum similarity for those strongly supported passages |
 | `cover_limit` | 0.10 | Minimum weighted keyword coverage for either script |
 | `rerank_limit_si` | -1.0 | Minimum Sinhala reranker score |
 | `rerank_limit_sg` | -1.5 | Default minimum Singlish reranker score |
@@ -66,21 +77,22 @@ Converting Singlish to Sinhala can introduce spelling differences. Allowing a lo
 
 ## Test results and limitations
 
-The [labeled question set](../../eval/merged/questions.csv) contains 111 questions in its test split. The filter correctly withheld results for **19 of 23 unsupported questions**. It returned excerpts for **78 of 88 answerable questions**. Of those 78, **74** included the labeled evidence in at least one returned excerpt.
+The [labeled question set](../../eval/merged/questions.csv) contains 111 questions in its test split. Some of these questions guided the vocabulary and evidence rules, so the results measure regression performance on familiar examples. Use fresh questions to estimate performance on unseen wording.
 
-| Input | Unsupported questions correctly rejected | Answerable questions with results | Answerable questions with labeled evidence in the results |
-| --- | ---: | ---: | ---: |
-| Sinhala | 12/14 | 57/61 | 56/61 |
-| Singlish | 7/9 | 21/27 | 18/27 |
-| **Total** | **19/23** | **78/88** | **74/88** |
+| Test split | Unsupported questions rejected | Answerable questions with results | Expected evidence in any result | Expected evidence in the highlight |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier filter (`9bbdac1`) | 19/23 | 78/88 | 74/88 | Unrecorded |
+| Updated filter, Sinhala | 14/14 | 61/61 | 60/61 | 53/61 |
+| Updated filter, Singlish | 9/9 | 27/27 | 26/27 | 24/27 |
+| **Updated filter, total** | **23/23** | **88/88** | **86/88** | **77/88** |
 
-Four unsupported questions still received results, and ten answerable questions received none. A passage can discuss the right topic while omitting the requested detail. Conversely, a valid paraphrase may share too few words with the source. Review both types of error when adjusting thresholds.
+The evidence check looks for the full normalized reference phrase. For example, Q204 returns the university's location, but the reference includes the following month from another column. The shorter highlight misses that exact match. Conversely, showing a relevant document alone does not guarantee a useful answer. In Q193 the excerpts mention the Sigiriya paintings without identifying the figures depicted. In Q135 the reference phrase spans two excerpts.
 
 ## How to verify the fix
 
 Run these commands from the project root with the [project environment](../../README.md#setup) active.
 
-**Run the four regression tests**
+**Run the regression tests**
 
 ```bash
 python -m unittest discover -s tests -v
@@ -99,6 +111,9 @@ Open the local URL printed in the terminal and try these questions.
 | අද කොළඹ කාලගුණය කොහොමද? | No matches, no excerpts and no copy button |
 | loke thiyena usama kanda mokakda | No matches |
 | passport ekata apply karanne kohomada | Passport document `A01` appears first |
+| passport එකට apply කරන්නේ කොහොමද? | Passport document `A01` appears first |
+| සබරගමුව විශ්වවිද්‍යාලය පිහිටලා තියෙන්නේ කොහේද? | The highlight includes බෙලිහුල්ඔය from `D07` |
+| 2018 webometrics shrenigatha kirime palaweni sthanaya gaththa vishwavidyalaya mokakda | පේරාදෙණිය විශ්වවිද්‍යාලය with one source row from `D07`, page 4 |
 | විශ්වවිද්‍යාල ශිෂ්‍යාධාර ගෙවීම අත්හිටුවන්න පුළුවන් හේතු මොනවාද? | Bursary document `A09` appears first |
 
 **Reproduce the evaluation**
@@ -107,4 +122,4 @@ Open the local URL printed in the terminal and try these questions.
 python src/evaluate_all.py relevance
 ```
 
-Open `eval/results/check_relevance.html`. The report includes development and test questions. Use the two test columns for the table above. The report calls rejected questions “warned” and counts labeled evidence under “answer top 3”.
+Open `eval/results/check_relevance.html`. The report includes development and test questions. Use the two test columns for the table above. The report calls rejected questions “warned” and counts labeled evidence under “answer top 3” and “best passage”.

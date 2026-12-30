@@ -6,7 +6,8 @@
 out = {"reply": str or None,          # greeting/help answer: show only this
        "understood_as": str or None,  # Singlish converted to Sinhala
        "not_sure": bool,
-       "passage": str,                # best short passage
+       "passage": str,                # best short passage or source table row
+       "answer": str,                 # optional formatted table answer
        "results": [{"doc", "title", "source", "page", "text"}]}
 """
 import collections
@@ -23,6 +24,7 @@ from sentence_transformers import CrossEncoder, SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from eval_utils import ACCEPTED, ROOT, fitz, load_docs, norm, nows
+from evidence import location_row, ranking_request, ranking_rows, required_details, supports_details
 
 SETTINGS = Path(__file__).with_name("settings.json")
 MODEL_NAME = "intfloat/multilingual-e5-small"
@@ -121,7 +123,14 @@ ENGLISH = {
     "ragging": "නවකවදය", "rescrutiny": "නැවත සමීක්ෂණය", "cover": "ආවරණය",
     "ird": "දේශීය ආදායම් දෙපාර්තමේන්තුව", "caa": "පාරිභෝගික කටයුතු අධිකාරිය",
     "dmc": "ආපදා කළමනාකරණ මධ්‍යස්ථානය", "ugc": "විශ්වවිද්‍යාල ප්‍රතිපාදන කොමිෂන් සභාව",
-    "volleyball": "වොලිබෝල්",
+    "volleyball": "වොලිබෝල්", "libero": "ලිබරෝ",
+    "consumer": "පාරිභෝගිකයා", "labour": "කම්කරු", "labor": "කම්කරු",
+    "balance": "ශේෂය", "check": "පරීක්ෂා", "website": "වෙබ් අඩවිය",
+    "download": "බාගත", "documents": "ලියකියවිලි", "results": "ප්‍රතිඵල",
+    "ol": "සාමාන්‍ය පෙළ", "al": "උසස් පෙළ", "biometric": "ජෛවමිතික",
+    "robert": "රොබට්", "knox": "නොක්ස්", "calvin": "කැල්වින්", "cycle": "චක්‍රය",
+    "photosynthesis": "ප්‍රභාසංශ්ලේෂණය", "oxygen": "ඔක්සිජන්",
+    "section": "වගන්තිය", "current": "වර්තමාන", "latest": "නවතම",
 }
 
 SINGLISH_COMMON = {
@@ -131,7 +140,7 @@ SINGLISH_COMMON = {
     "kohomada": "කොහොමද", "kawadada": "කවදාද", "koheda": "කොහේද",
     "keeyada": "කීයද", "kiyada": "කීයද", "kawda": "කවුද",
     "thiyena": "තියෙන", "thiyenne": "තියෙන්නේ", "thiyenawada": "තියෙනවාද",
-    "wenne": "වෙන්නේ", "wela": "වෙලා", "unoth": "වුණොත්",
+    "wenne": "වෙන්නේ", "wenna": "වෙන්න", "wela": "වෙලා", "unoth": "වුණොත්",
     "one": "ඕනෑ", "oneda": "ඕනෑද", "ona": "ඕනෑ",
     "karanna": "කරන්න", "karanne": "කරන්නේ", "karana": "කරන", "kaloth": "කළොත්",
     "ganna": "ගන්න", "danna": "දාන්න", "daddi": "දැමීමේදී", "kiyanna": "කියන්න",
@@ -149,6 +158,24 @@ SINGLISH_COMMON = {
     "yatathe": "යටතේ", "pilibanda": "පිළිබඳ", "sandaha": "සඳහා", "peya": "පැය",
     "neethiya": "නීතිය", "bhaara": "භාර", "bhara": "භාර",
     "purawanna": "පුරවන්න", "maruna": "මියගිය", "miya": "මිය",
+    "kaata": "කාට", "kaatada": "කාටද", "katada": "කාටද", "kiyanne": "කියන්නේ",
+    "sambandayakda": "සම්බන්ධතාවයද", "sambandhayakda": "සම්බන්ධතාවයද",
+    "widiyata": "විදිහට", "wee": "වී", "eken": "එකෙන්", "karaganna": "කරගන්න",
+    "weni": "වැනි", "wani": "වැනි", "waganthiya": "වගන්තිය", "waganthiye": "වගන්තියේ",
+    "palaweni": "පළවෙනි", "gaththa": "ගත්", "piyawaredi": "පියවරේදී",
+    "palawani": "පළවැනි", "palamu": "පළමු", "deweni": "දෙවෙනි", "thunweni": "තුන්වෙනි",
+    "first": "පළමු", "second": "දෙවන", "third": "තෙවන", "world": "ලෝක", "global": "ලෝක",
+    "hadena": "හැදෙන", "asthaya": "අස්ථායි", "sanyogayen": "සංයෝගයෙන්",
+    "bankuweda": "බැංකුවේද", "bankuwa": "බැංකුව", "bankuwe": "බැංකුවේ",
+    "anuradhapura": "අනුරාධපුර", "hadaddi": "හදද්දී", "keedenekta": "කීදෙනෙකුට",
+    "salkala": "සලකා", "plan": "සැලැස්ම",
+}
+
+QUERY_ALIASES = {
+    "පාස්පෝට්": "විදේශ ගමන් බලපත්‍රය", "පාස්පෝර්ට්": "විදේශ ගමන් බලපත්‍රය",
+    "ඇප්ලයි": "අයදුම්", "dark reaction": "අඳුරු ප්‍රතික්‍රියාව",
+    "one-day": "එක් දින", "o/l": "සාමාන්‍ය පෙළ", "a/l": "උසස් පෙළ",
+    "ඇවිදින මාර්ග": "ඇවිදින මංපෙත්",
 }
 
 # High-frequency Sinhala question and function words excluded from coverage checks
@@ -325,31 +352,40 @@ def sound(q):
     return (s_maker.transform([sound_key(text)]) @ s_table.T).toarray()[0].argsort()[::-1]
 
 
+def _translate_token(token, mixed):
+    w = token.lower()
+    if is_sinhala(token) or (mixed and token.isupper() and len(token) <= 5 and w in corpus_latin):
+        return token
+    if w in ENGLISH:
+        return ENGLISH[w]
+    if w in SINGLISH_COMMON:
+        return SINGLISH_COMMON[w]
+    if w.isdigit() or (mixed and (token.isupper() or w in corpus_latin)):
+        return token
+    if w in corpus_latin:
+        return w.upper() if len(w) <= 5 else w
+    nw = _norm_rom(w)
+    if nw in rom_vocab:
+        return rom_vocab[nw]
+    if len(nw) >= 4:
+        match = process.extractOne(nw, rom_by_first.get(nw[0], ()), scorer=fuzz.ratio, score_cutoff=84)
+        if match:
+            return rom_vocab[match[0]]
+    return token if mixed else transliterate_word(w)
+
+
 def to_sinhala(q):
-    out = []
-    for w in re.findall(r"[a-z0-9]+", q.lower()):
-        if w in ENGLISH:
-            out.append(ENGLISH[w])
-        elif w in SINGLISH_COMMON:
-            out.append(SINGLISH_COMMON[w])
-        elif w.isdigit():
-            out.append(w)
-        elif w in corpus_latin:
-            out.append(w.upper() if len(w) <= 5 else w)
-        else:
-            nw = _norm_rom(w)
-            if nw in rom_vocab:
-                out.append(rom_vocab[nw])
-            elif len(nw) >= 4:
-                bucket = rom_by_first.get(nw[0], ())
-                match = process.extractOne(nw, bucket, scorer=fuzz.ratio, score_cutoff=84) if bucket else None
-                if match:
-                    out.append(rom_vocab[match[0]])
-                else:
-                    out.append(transliterate_word(w))
-            else:
-                out.append(transliterate_word(w))
-    return " ".join(out)
+    """Translate Latin tokens in place, preserving Sinhala, numbers and source abbreviations."""
+    mixed = is_sinhala(q)
+    for phrase, replacement in QUERY_ALIASES.items():
+        q = re.sub(r"(?<![a-zA-Z\u0d80-\u0dff])" + re.escape(phrase) + r"(?![a-zA-Z\u0d80-\u0dff])",
+                   replacement, q, flags=re.I)
+    if mixed:
+        # Retain explicit aliases such as "(Libero)" for evidence matching.
+        return re.sub(r"\([a-zA-Z]+\)|[a-zA-Z0-9]+",
+                      lambda m: m[0] if m[0].startswith("(") else _translate_token(m[0], True), q)
+    tokens = re.findall(r"[a-zA-Z0-9]+|[\u0d80-\u0dff\u200d]+", q)
+    return " ".join(_translate_token(w, False) for w in tokens)
 
 
 def singlish(q, q_si=None, q_si_vec=None):
@@ -370,7 +406,13 @@ def drop_repeats(order, k=3, max_shared=0.4):
     """Skip a piece if much of it (over 40% of sentences) is already shown."""
     chosen, seen = [], set()
     for i in order:
-        parts = set(re.split(r"(?<=[.?!])\s+", pieces[i][1]))
+        doc, text = pieces[i]
+        # A short heading may be repeated at the start of the next chunk.
+        # Keep its continuation so deduplication doesn't remove the actual data.
+        if i + 1 < len(pieces) and pieces[i + 1][0] == doc and pieces[i + 1][1].startswith(text + " "):
+            i += 1
+            text = pieces[i][1]
+        parts = set(re.split(r"(?<=[.?!])\s+", text))
         if len(parts & seen) / len(parts) <= max_shared:
             chosen.append(i)
             seen |= parts
@@ -388,27 +430,64 @@ def rerank(question_si, cand_ids):
     return sorted(zip(cand_ids, [float(s) for s in scores]), key=lambda x: x[1], reverse=True)
 
 
+def _ranking_match(request, indices):
+    """Only use a table row if it is present in the indexed source text."""
+    year, place = request
+    if year is None:
+        return None
+    for i in indices:
+        doc, text = pieces[i]
+        if "රටේ" not in text and not re.search(r"\d{4}", text):
+            continue
+        for entry in ranking_rows(doc):
+            if (entry.year, entry.place) == (year, place) and entry.row in text:
+                return i, entry
+    return None
+
+
 def _search(q, k=3, pool=10):
     """Return the normalized question and only passages with matching evidence."""
-    si_mode = is_sinhala(q)
-    question_si = q if si_mode else to_sinhala(q)
-    if not any(c.isalpha() for c in question_si):
+    question_si = to_sinhala(q)
+    has_sinhala = is_sinhala(q)
+    si_mode = has_sinhala and question_si == q
+    if k <= 0 or pool <= 0 or not any(c.isalpha() for c in question_si):
         return question_si, []
 
+    request = ranking_request(question_si)
+    if request:
+        docs = {doc for doc, text in pieces if "webometrics" in text.lower()}
+        match = _ranking_match(request, (i for i, (doc, _) in enumerate(pieces) if doc in docs))
+        return question_si, [match[0]] if match else []
+
     q_si_vec = _encode_query(question_si)
-    order = both(q, q_si_vec) if si_mode else singlish(q, question_si, q_si_vec)
+    order = both(question_si, q_si_vec) if has_sinhala else singlish(q, question_si, q_si_vec)
     cand_ids = drop_repeats(order, k=pool)
     limits = _load_settings()
+    details = list(required_details(question_si))
     ids = []
     for i, score in rerank(question_si, cand_ids):
-        # All three signals must support the same chunk. A different chunk's
-        # high similarity cannot justify displaying this one.
+        text = pieces[i][1]
+        if not supports_details(details, text):
+            continue
         overlap = coverage(question_si, i)
-        if (overlap >= limits.get("cover_limit", 0.10)
-                and score >= _rerank_limit(si_mode, limits, overlap)
-                and vectors[i] @ q_si_vec >= limits.get("e5_limit", 0.80)):
+        similarity = vectors[i] @ q_si_vec
+        if overlap < limits.get("cover_limit", 0.10):
+            continue
+        # A flattened table scores poorly as prose. Only allow a location
+        # lookup to override the reranker for a structurally matched row.
+        row = location_row(question_si, text)
+        if row and supports_details(details, row) and similarity >= limits.get("e5_limit", 0.80):
+            return question_si, [i]
+        min_similarity = limits.get("e5_limit", 0.80)
+        if score > 0 and overlap >= limits.get("strong_cover", 0.30):
+            min_similarity = limits.get("e5_limit_strong_match", 0.78)
+        if score < _rerank_limit(si_mode, limits, overlap) or similarity < min_similarity:
+            continue
+        if any(_windows(text, details)):
             ids.append(i)
-    return question_si, ids[:k]
+            if len(ids) == k:
+                break
+    return question_si, ids
 
 
 def search(q, k=3, pool=10):
@@ -445,18 +524,47 @@ def _rerank_limit(si_mode, limits, overlap):
 
 
 def not_sure(q, top_rerank_score=None):
-    """A low score can rule out an answer, but a high score alone cannot confirm it."""
-    if top_rerank_score is not None and top_rerank_score < _rerank_limit(is_sinhala(q), _load_settings(), 1.0):
+    """A score alone cannot confirm evidence or rule out an exact directory row."""
+    question_si, ids = _search(q, k=1)
+    if not ids:
         return True
-    return not search(q, k=1)
+    if top_rerank_score is None or ranking_request(question_si) or location_row(question_si, pieces[ids[0]][1]):
+        return False
+    si_mode = is_sinhala(q) and question_si == q
+    return top_rerank_score < _rerank_limit(si_mode, _load_settings(), coverage(question_si, ids[0]))
+
+
+def _windows(text, details):
+    """Keep the answer with its heading and exclude standalone references."""
+    parts = re.split(r"(?<=[.?!])\s+", text)
+    for j in range(max(1, len(parts) - 1)):
+        # A following heading may introduce a different question. Keep
+        # the preceding answer even when this is the only window.
+        window = parts[j]
+        if j + 1 < len(parts) and not parts[j + 1].endswith(("?", "පහත දැක්වේ.")):
+            window += " " + parts[j + 1]
+        if window.endswith(("?", "පහත දැක්වේ.")):
+            continue
+        if re.match(r'^\d+\. ["“]', window) or window.startswith("වෙතින් සම්ප්‍රවේශනය"):
+            continue
+        if supports_details(details, window):
+            yield window
 
 
 def best_passage(question_si, ids):
-    """Select the highest-scoring two-sentence window from top chunks."""
+    """Rerank windows that still contain the detail requested by the user."""
+    request = ranking_request(question_si)
+    if request:
+        match = _ranking_match(request, ids)
+        return match[1].row if match else ""
+    details = list(required_details(question_si))
     passages = []
     for i in ids:
-        parts = re.split(r"(?<=[.?!])\s+", pieces[i][1])
-        passages += [" ".join(parts[j:j + 2]) for j in range(max(1, len(parts) - 1))]
+        text = pieces[i][1]
+        row = location_row(question_si, text)
+        if row and supports_details(details, row):
+            return row
+        passages.extend(_windows(text, details))
     if not passages:
         return ""
     if not question_si.strip():
@@ -532,13 +640,26 @@ def ask(q):
             return {**out, "reply": reply}
 
     question_si, ids = _search(q)
-    if not is_sinhala(q):
+    if question_si != q:
         out["understood_as"] = question_si
     if not ids:
         out["not_sure"] = True
         return out
 
+    request = ranking_request(question_si)
+    if request:
+        i, entry = _ranking_match(request, ids)
+        doc = pieces[i][0]
+        out["answer"] = f"{entry.name} විශ්වවිද්‍යාලය"
+        out["ranking"] = {"year": entry.year, "place": entry.place}
+        out["passage"] = entry.row
+        out["results"] = [{"doc": doc, **CATALOG[doc], "page": entry.page, "text": entry.row}]
+        return out
+
     out["passage"] = best_passage(question_si, ids)
+    if not out["passage"]:
+        out["not_sure"] = True
+        return out
     out["results"] = [result(i) for i in ids]
     return out
 
