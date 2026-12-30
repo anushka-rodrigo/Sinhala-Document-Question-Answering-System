@@ -8,6 +8,7 @@ out = {"reply": str or None,          # greeting/help answer: show only this
        "not_sure": bool,
        "passage": str,                # best short passage or source table row
        "answer": str,                 # optional formatted table answer
+       "parts": list,                 # only for multiple questions, in input order
        "results": [{"doc", "title", "source", "page", "text"}]}
 """
 import collections
@@ -25,6 +26,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 from eval_utils import ACCEPTED, ROOT, fitz, load_docs, norm, nows
 from evidence import location_row, ranking_request, ranking_rows, required_details, supports_details
+from questions import split_questions
 from segmentation import split_pieces, split_sentences
 
 SETTINGS = Path(__file__).with_name("settings.json")
@@ -369,6 +371,9 @@ def _translate_token(token, mixed):
 def to_sinhala(q):
     """Translate Latin tokens in place, preserving Sinhala, numbers and source abbreviations."""
     mixed = is_sinhala(q)
+    # The benefits guide indexes application documents under EPF ප්‍රතිලාභ.
+    q = re.sub(r"^EPF (?:ලබා ගැනීමට|ගන්න) (?=අවශ්‍ය (?:ලියකියවිලි|ලේඛන))",
+               "EPF ප්‍රතිලාභ ලබා ගැනීමට ", q, flags=re.I)
     for phrase, replacement in QUERY_ALIASES.items():
         q = re.sub(r"(?<![a-zA-Z\u0d80-\u0dff])" + re.escape(phrase) + r"(?![a-zA-Z\u0d80-\u0dff])",
                    replacement, q, flags=re.I)
@@ -483,7 +488,11 @@ def _search(q, k=3, pool=10):
 
 
 def search(q, k=3, pool=10):
-    return _search(q, k, pool)[1]
+    """Interleave matches so the first question cannot consume all result slots."""
+    groups = [_search(part, k, pool)[1] for part in split_questions(q)]
+    ordered = (group[rank] for rank in range(max(map(len, groups)))
+               for group in groups if rank < len(group))
+    return list(dict.fromkeys(ordered))[:k]
 
 
 # ---------- 5. "not sure" and best passage ----------
@@ -517,6 +526,9 @@ def _rerank_limit(si_mode, limits, overlap):
 
 def not_sure(q, top_rerank_score=None):
     """A score alone cannot confirm evidence or rule out an exact directory row."""
+    parts = split_questions(q)
+    if len(parts) > 1:
+        return not any(_search(part, k=1)[1] for part in parts)
     question_si, ids = _search(q, k=1)
     if not ids:
         return True
@@ -624,7 +636,7 @@ RULES = [
 ]
 
 
-def ask(q):
+def _ask_one(q):
     out = {"reply": None, "understood_as": None, "not_sure": False, "passage": "", "results": []}
     text = q.strip().lower().strip(" .!?")
     if not text:
@@ -656,6 +668,31 @@ def ask(q):
         return out
     out["results"] = [result(i) for i in ids]
     return out
+
+
+def ask(q):
+    """Answer independent questions separately, retaining each one's evidence."""
+    questions = split_questions(q)
+    if len(questions) == 1:
+        return _ask_one(q)
+
+    parts = [{"question": question, **_ask_one(question)} for question in questions]
+    supported = [part for part in parts if part["passage"] or part["reply"]]
+    # Keep the aggregate useful for callers that don't render the individual
+    # sections. Each passage contributes its own source, even for a long list.
+    sources = []
+    for part in supported:
+        if part["passage"]:
+            sources.append(next(r for r in part["results"] if part["passage"] in r["text"]))
+    return {
+        "parts": parts,
+        "partial": 0 < len(supported) < len(parts),
+        "not_sure": not supported,
+        "reply": None,
+        "understood_as": None,
+        "passage": "\n\n".join(part["passage"] for part in supported if part["passage"]),
+        "results": sources,
+    }
 
 
 build()

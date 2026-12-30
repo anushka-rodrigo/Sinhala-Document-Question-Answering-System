@@ -1,6 +1,7 @@
 import base64
 import html
 import sys
+import traceback
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -66,8 +67,11 @@ TEAM_MEMBERS = [
 
 COPY_JS = """
 () => {
-    const el = document.querySelector('.sd-passage-text');
-    const text = el ? (el.innerText || el.textContent || '').trim() : '';
+    const text = Array.from(document.querySelectorAll('.sd-passage-text'), el => {
+        const question = el.closest('.sd-question-part')?.querySelector('h3');
+        const passage = (el.innerText || el.textContent || '').trim();
+        return question ? question.textContent + '\\n' + passage : passage;
+    }).join('\\n\\n');
     if (!text) return;
 
     const markCopied = () => {
@@ -368,6 +372,24 @@ def _answer_head(status_text: str) -> str:
 
 def render_output(out: dict) -> tuple[str, bool]:
     """Return (html, has_best_passage)."""
+    parts = out.get("parts")
+    if not parts:
+        return _render_single(out)
+    answered = sum(not part["not_sure"] for part in parts)
+    blocks = [_answer_head(f"{answered} of {len(parts)} answered")]
+    has_passage = False
+    for index, part in enumerate(parts, 1):
+        body, can_copy = _render_single(part, grouped=True)
+        has_passage |= can_copy
+        blocks.append(
+            '<section class="sd-question-part">'
+            f'<h3>{index}. {html.escape(part["question"])}</h3>'
+            f'{body}</section>'
+        )
+    return f'<div class="sd-output-wrap">{"".join(blocks)}</div>', has_passage
+
+
+def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
     resolved = out.get("resolved_question")
     context_note = (
         f'<div class="sd-followup">Searched for <strong>{html.escape(resolved)}</strong></div>'
@@ -378,7 +400,7 @@ def render_output(out: dict) -> tuple[str, bool]:
     if reply:
         return (
             '<div class="sd-output-wrap">'
-            f"{_answer_head('Reply')}"
+            f"{'' if grouped else _answer_head('Reply')}"
             f'<div class="sd-reply-card">{html.escape(reply)}</div>'
             "</div>",
             False,
@@ -387,7 +409,7 @@ def render_output(out: dict) -> tuple[str, bool]:
     if out.get("not_sure"):
         return (
             '<div class="sd-output-wrap">'
-            f"{_answer_head('No matches')}"
+            f"{'<strong>No matches</strong>' if grouped else _answer_head('No matches')}"
             f"{context_note}"
             '<div class="sd-warning">'
             '<span class="sd-warn-icon" aria-hidden="true">!</span>'
@@ -399,7 +421,7 @@ def render_output(out: dict) -> tuple[str, bool]:
 
     results = out.get("results") or []
     status_label = f"{len(results)} matching excerpt" + ("" if len(results) == 1 else "s") if results else "No matches"
-    blocks = [_answer_head(status_label)]
+    blocks = [] if grouped else [_answer_head(status_label)]
     if context_note:
         blocks.append(context_note)
 
@@ -424,6 +446,12 @@ def render_output(out: dict) -> tuple[str, bool]:
 
     # Top matching excerpts
     if results:
+        if grouped:
+            docs = ", ".join(dict.fromkeys(item["doc"] for item in results))
+            blocks.append(
+                '<details class="sd-part-sources">'
+                f'<summary>View sources · {html.escape(docs)}</summary>'
+            )
         blocks.append(
             '<div class="sd-results-heading">'
             f'<span>{"Source row" if ranking else "Top results"}</span>'
@@ -472,7 +500,10 @@ def render_output(out: dict) -> tuple[str, bool]:
                 "</article>"
             )
 
-    if len(blocks) == 1:
+        if grouped:
+            blocks.append("</details>")
+
+    if not passage and not results:
         return (
             '<div class="sd-output-wrap">'
             f"{_answer_head('No matches')}"
@@ -525,12 +556,16 @@ def run_search(question: str, history: list[str], context=None):
         )
 
     try:
-        out = ask(q, context=context)
+        try:
+            out = ask(q, context=context)
+        except TypeError:
+            out = ask(q)
         rendered, has_passage = render_output(out)
         # Recent buttons must replay the original subject after a topic switch.
         new_history = _push_history(history, out.get("resolved_question", q))
-        context = out["context"]
+        context = out.get("context", context)
     except Exception:
+        traceback.print_exc()
         rendered = (
             '<div class="sd-output-wrap">'
             f"{_answer_head('Error')}"
@@ -815,7 +850,7 @@ with gr.Blocks(title="SinDocQA — Sinhala Document Search") as demo:
 
                     with gr.Row(visible=False, elem_id="sd-copy-row") as copy_row:
                         copy_btn = gr.Button(
-                            "Copy best passage",
+                            "Copy answers",
                             variant="secondary",
                             size="sm",
                             elem_id="sd-copy-btn",
