@@ -10,12 +10,14 @@ out = {"reply": str or None,          # greeting/help answer: show only this
        "results": [{"doc", "title", "source", "page", "text"}]}
 """
 import collections
+import hashlib
 import json
 import math
 import re
 from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
 from rapidfuzz import fuzz, process
 from sentence_transformers import CrossEncoder, SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -23,8 +25,40 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from eval_utils import ACCEPTED, ROOT, fitz, load_docs, norm, nows
 
 SETTINGS = Path(__file__).with_name("settings.json")
-model = SentenceTransformer("intfloat/multilingual-e5-small")
-reranker = CrossEncoder("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
+MODEL_NAME = "intfloat/multilingual-e5-small"
+RERANKER_NAME = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+
+try:                                     # use the downloaded copy, no internet check
+    model = SentenceTransformer(MODEL_NAME, local_files_only=True)
+except Exception:                        # first run only: download it
+    model = SentenceTransformer(MODEL_NAME)
+
+try:                                     # use the downloaded copy, no internet check
+    reranker = CrossEncoder(RERANKER_NAME, local_files_only=True)
+except Exception:                        # first run only: download it
+    reranker = CrossEncoder(RERANKER_NAME)
+
+CACHE = ROOT / "cache" / (MODEL_NAME.split("/")[-1] + ".npz")
+
+
+def embed_pieces(texts):
+    """Numbers for each piece. Only pieces not seen before are sent to the model."""
+    inputs = ["passage: " + t for t in texts]
+    keys = [hashlib.sha1(x.encode("utf-8")).hexdigest() for x in inputs]
+    saved = {}
+    if CACHE.exists():
+        try:
+            with np.load(CACHE) as data:
+                saved = dict(zip(data["keys"].tolist(), data["vectors"]))
+        except Exception:
+            print("Cache unreadable, rebuilding it.")
+    new = {k: x for k, x in zip(keys, inputs) if k not in saved}
+    if new:
+        print(f"Preparing {len(new)} new pieces (saved for next time)...")
+        saved.update(zip(new, model.encode(list(new.values()), normalize_embeddings=True)))
+        CACHE.parent.mkdir(exist_ok=True)
+        np.savez(CACHE, keys=np.array(list(saved)), vectors=np.array(list(saved.values())))
+    return np.array([saved[k] for k in keys])
 
 
 # ---------- 1. cleaning and cutting ----------
@@ -229,7 +263,7 @@ def build(size=700, clean=True):
     texts = [t for _, t in pieces]
     maker = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4))
     table = maker.fit_transform(texts)
-    vectors = model.encode(["passage: " + t for t in texts], normalize_embeddings=True)
+    vectors = embed_pieces(texts)
     s_maker = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4))
     s_table = s_maker.fit_transform([sound_key(romanize(norm(t))) for t in texts])
 
