@@ -9,18 +9,22 @@ out = {"reply": str or None,          # greeting/help answer: show only this
        "passage": str,                # best short passage
        "results": [{"doc", "title", "source", "page", "text"}]}
 """
-import collections, json, math, re
-from pathlib import Path
+import collections
+import json
+import math
+import re
 from functools import lru_cache
+from pathlib import Path
 
 from rapidfuzz import fuzz, process
-from sentence_transformers import SentenceTransformer
+from sentence_transformers import CrossEncoder, SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from eval_utils import ACCEPTED, ROOT, fitz, load_docs, norm, nows
 
 SETTINGS = Path(__file__).with_name("settings.json")
 model = SentenceTransformer("intfloat/multilingual-e5-small")
+reranker = CrossEncoder("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
 
 
 # ---------- 1. cleaning and cutting ----------
@@ -50,18 +54,132 @@ def make_pieces(size, clean):
     return pieces
 
 
-# ---------- 2. Singlish helpers ----------
-CONSONANTS = dict(zip("කඛගඝඞඟචඡජඣඤඥටඨඩඪණඬතථදධනඳපඵබභමඹයරලවශෂසහළෆ",
-    "k k g g n n c c j j n n t t d d n d t t d d n d p p b b m b y r l w s s s h l f".split()))
+# ---------- 2. Singlish and stopword helpers ----------
+CONSONANTS = dict(zip(
+    "කඛගඝඞඟචඡජඣඤඥටඨඩඪණඬතථදධනඳපඵබභමඹයරලවශෂසහළෆ",
+    "k k g g n n c c j j n n t t d d n d t t d d n d p p b b m b y r l w s s s h l f".split(),
+))
 VOWELS = dict(zip("අආඇඈඉඊඋඌඑඒඓඔඕඖ", "a a a a i i u u e e ai o o au".split()))
 SIGNS = dict(zip("ාැෑිීුූෙේෛොෝෞ", "a a a i i u u e e ai o o au".split()))
-ENGLISH = {"application": "අයදුම්පත", "form": "ආකෘති පත්‍රය", "list": "ලැයිස්තුව",
-    "passport": "විදේශ ගමන් බලපත්‍රය", "license": "බලපත්‍රය", "driving": "රියදුරු",
-    "campus": "විශ්වවිද්‍යාල", "university": "විශ්වවිද්‍යාල", "bursary": "ශිෂ්‍යාධාර",
-    "online": "මාර්ගගත", "number": "අංකය", "bank": "බැංකු", "account": "ගිණුම",
-    "price": "මිල", "fee": "ගාස්තු", "age": "වයස", "date": "දිනය", "office": "කාර්යාලය",
-    "apply": "අයදුම්", "register": "ලියාපදිංචි", "certificate": "සහතිකය",
-    "exam": "විභාගය", "student": "ශිෂ්‍යයා", "card": "හැඳුනුම්පත"}
+
+# Common English and domain terms mapped to standard Sinhala
+ENGLISH = {
+    "application": "අයදුම්පත", "form": "ආකෘති පත්‍රය", "list": "ලැයිස්තුව",
+    "passport": "විදේශ ගමන් බලපත්‍රය", "license": "බලපත්‍රය", "licence": "බලපත්‍රය",
+    "driving": "රියදුරු", "campus": "විශ්වවිද්‍යාල", "university": "විශ්වවිද්‍යාල",
+    "bursary": "ශිෂ්‍යාධාර", "scholarship": "ශිෂ්‍යත්ව", "online": "මාර්ගගත",
+    "number": "අංකය", "bank": "බැංකු", "account": "ගිණුම", "price": "මිල",
+    "fee": "ගාස්තු", "fees": "ගාස්තු", "age": "වයස", "date": "දිනය",
+    "office": "කාර්යාලය", "apply": "අයදුම්", "register": "ලියාපදිංචි",
+    "certificate": "සහතිකය", "exam": "විභාගය", "student": "ශිෂ්‍යයා",
+    "students": "ශිෂ්‍යයන්", "card": "හැඳුනුම්පත", "hotline": "ක්ෂණික ඇමතුම්",
+    "dengue": "ඩෙංගු", "complaint": "පැමිණිලි", "complain": "පැමිණිලි",
+    "arrest": "අත්අඩංගුවට", "corruption": "දූෂණ", "unit": "ඒකකය",
+    "cricket": "ක්‍රිකට්", "match": "තරග", "fixing": "පාවාදීම",
+    "law": "නීතිය", "act": "පනත", "fine": "දඩය", "penalty": "දඬුවම්",
+    "tax": "බදු", "department": "දෙපාර්තමේන්තුව", "authority": "අධිකාරිය",
+    "private": "පෞද්ගලික", "degree": "උපාධි", "emergency": "හදිසි",
+    "hospital": "රෝහල", "police": "පොලිස්", "loan": "ණය", "debt": "ණය",
+    "salary": "වැටුප්", "percent": "සියයට", "ticket": "ටිකට්", "train": "දුම්රිය",
+    "head": "ප්‍රධාන", "appointment": "හමුවීම", "weather": "කාලගුණය",
+    "score": "ලකුණු", "rate": "අනුපාතය", "anti": "විරෝධී",
+    "federation": "සම්මේලනය", "railway": "දුම්රිය", "station": "දුම්රියපොළ",
+    "ragging": "නවකවදය", "rescrutiny": "නැවත සමීක්ෂණය", "cover": "ආවරණය",
+    "ird": "දේශීය ආදායම් දෙපාර්තමේන්තුව", "caa": "පාරිභෝගික කටයුතු අධිකාරිය",
+    "dmc": "ආපදා කළමනාකරණ මධ්‍යස්ථානය", "ugc": "විශ්වවිද්‍යාල ප්‍රතිපාදන කොමිෂන් සභාව",
+    "volleyball": "වොලිබෝල්",
+}
+
+SINGLISH_COMMON = {
+    "sri": "ශ්‍රී", "lanka": "ලංකා", "lankawe": "ලංකාවේ", "loke": "ලෝකයේ",
+    "eka": "එක", "eke": "එකේ", "ekak": "එකක්", "ekata": "එකට",
+    "mokakda": "මොකක්ද", "monawada": "මොනවාද", "mona": "මොන",
+    "kohomada": "කොහොමද", "kawadada": "කවදාද", "koheda": "කොහේද",
+    "keeyada": "කීයද", "kiyada": "කීයද", "kawda": "කවුද",
+    "thiyena": "තියෙන", "thiyenne": "තියෙන්නේ", "thiyenawada": "තියෙනවාද",
+    "wenne": "වෙන්නේ", "wela": "වෙලා", "unoth": "වුණොත්",
+    "one": "ඕනෑ", "oneda": "ඕනෑද", "ona": "ඕනෑ",
+    "karanna": "කරන්න", "karanne": "කරන්නේ", "karana": "කරන", "kaloth": "කළොත්",
+    "ganna": "ගන්න", "danna": "දාන්න", "daddi": "දැමීමේදී", "kiyanna": "කියන්න",
+    "bari": "බැරි", "puluwan": "පුළුවන්", "puluwanda": "පුළුවන්ද",
+    "wage": "වගේ", "dewal": "දේවල්", "dewalda": "දේවල්ද",
+    "awurudda": "අවුරුද්ද", "awuruddeda": "අවුරුද්දේද",
+    "wadi": "වැඩි", "wisthara": "විස්තර", "ahanna": "අහන්න",
+    "katha": "කතා", "bo": "බෝ", "maduru": "මදුරු", "warga": "වර්ග",
+    "deka": "දෙක", "nayak": "ණයක්", "gewana": "ගෙවන", "gewanna": "ගෙවන්න",
+    "lokkanta": "ප්‍රධානීන්ට", "nawaththanna": "නැවැත්වීමට",
+    "haduwe": "හැදුවේ", "amunala": "අමුණා", "yawanna": "යවන්න",
+    "pihitala": "පිහිටා", "usama": "උසම", "kanda": "කන්ද",
+    "eye": "ඊයේ", "idan": "සිට", "walata": "වලට", "inna": "ඉන්න",
+    "kiyala": "කියලා", "simawak": "සීමාවක්", "saha": "සහ", "ho": "හෝ",
+    "yatathe": "යටතේ", "pilibanda": "පිළිබඳ", "sandaha": "සඳහා", "peya": "පැය",
+    "neethiya": "නීතිය", "bhaara": "භාර", "bhara": "භාර",
+    "purawanna": "පුරවන්න", "maruna": "මියගිය", "miya": "මිය",
+}
+
+# High-frequency Sinhala question and function words excluded from coverage checks
+SI_STOP_PREFIXES = {
+    "මොනව", "කොහො", "කීයද", "කවදා", "කවුද", "කුමක", "මොන", "කොහේ",
+    "සඳහා", "පිළි", "වලට", "වලි", "එකක", "එකේ", "එකට", "එක", "මේ",
+    "කරන", "වෙන", "වෙලා", "තියෙ", "පුළු", "ඕනෑ", "ඕන", "අද",
+    "සහ", "හෝ", "යටත", "ගැන", "කියල", "දෙවල", "වගේ", "අවශ", "ලබා",
+}
+
+# Syllable transliteration tables for Singlish fallback
+_SI_CONSONANTS = [
+    ("ndh", "ඳ"), ("ng", "ඟ"), ("nd", "ඬ"), ("mb", "ඹ"),
+    ("kh", "ඛ"), ("gh", "ඝ"), ("ch", "ච"), ("jh", "ඣ"),
+    ("th", "ත"), ("dh", "ද"), ("ph", "ඵ"), ("bh", "භ"),
+    ("sh", "ශ"), ("gn", "ඥ"), ("kn", "ඤ"),
+    ("k", "ක"), ("g", "ග"), ("c", "ච"), ("j", "ජ"),
+    ("t", "ට"), ("d", "ඩ"), ("n", "න"), ("p", "ප"),
+    ("b", "බ"), ("m", "ම"), ("y", "ය"), ("r", "ර"),
+    ("l", "ල"), ("v", "ව"), ("w", "ව"), ("s", "ස"),
+    ("h", "හ"), ("f", "ෆ"),
+]
+_SI_VOWEL_SIGNS = [
+    ("aa", "ා"), ("ae", "ැ"), ("ii", "ී"), ("ee", "ේ"),
+    ("uu", "ූ"), ("oo", "ෝ"), ("ai", "ෛ"), ("au", "ෞ"),
+    ("a", ""), ("i", "ි"), ("u", "ු"), ("e", "ෙ"), ("o", "ො"),
+]
+_SI_INDEP_VOWELS = [
+    ("aa", "ආ"), ("ae", "ඇ"), ("ii", "ඊ"), ("ee", "ඒ"),
+    ("uu", "ඌ"), ("oo", "ඕ"), ("ai", "ඓ"), ("au", "ඖ"),
+    ("a", "අ"), ("i", "ඉ"), ("u", "උ"), ("e", "එ"), ("o", "ඔ"),
+]
+
+
+def transliterate_word(w):
+    """Rule-based Singlish syllable transliteration to Sinhala Unicode."""
+    out, i, n = [], 0, len(w)
+    while i < n:
+        matched = False
+        for rom, si in _SI_CONSONANTS:
+            if w.startswith(rom, i):
+                i += len(rom)
+                v_matched = False
+                for vrom, vsign in _SI_VOWEL_SIGNS:
+                    if w.startswith(vrom, i):
+                        out.append(si + vsign)
+                        i += len(vrom)
+                        v_matched = True
+                        break
+                if not v_matched:
+                    out.append(si + "්")
+                matched = True
+                break
+        if matched:
+            continue
+        for vrom, vsi in _SI_INDEP_VOWELS:
+            if w.startswith(vrom, i):
+                out.append(vsi)
+                i += len(vrom)
+                matched = True
+                break
+        if not matched:
+            out.append(w[i])
+            i += 1
+    return "".join(out)
 
 
 def romanize(text):
@@ -71,7 +189,8 @@ def romanize(text):
         if c in CONSONANTS:
             out.append(CONSONANTS[c])
             if nxt in SIGNS:
-                out.append(SIGNS[nxt]); i += 1
+                out.append(SIGNS[nxt])
+                i += 1
             elif nxt == "්":
                 i += 1
             else:
@@ -84,17 +203,28 @@ def romanize(text):
 
 def sound_key(s):
     s = s.lower()
-    for a, b in [("ch","c"),("sh","s"),("th","t"),("dh","d"),("kh","k"),("gh","g"),("ph","p"),("bh","b"),
-                 ("ng","n"),("ae","a"),("aa","a"),("ii","i"),("ee","e"),("oo","o"),("uu","u"),("v","w")]:
+    for a, b in [("ch", "c"), ("sh", "s"), ("th", "t"), ("dh", "d"), ("kh", "k"), ("gh", "g"),
+                 ("ph", "p"), ("bh", "b"), ("ng", "n"), ("ae", "a"), ("aa", "a"), ("ii", "i"),
+                 ("ee", "e"), ("oo", "o"), ("uu", "u"), ("v", "w")]:
         s = s.replace(a, b)
     s = re.sub(r"(.)\1+", r"\1", s)
     return re.sub(r"(?<=\w)[aeiou]", "", s)
 
 
+def _norm_rom(s):
+    s = s.lower()
+    for a, b in [("ch", "c"), ("sh", "s"), ("th", "t"), ("dh", "d"), ("kh", "k"), ("gh", "g"),
+                 ("ph", "p"), ("bh", "b"), ("aa", "a"), ("ii", "i"), ("ee", "e"),
+                 ("oo", "o"), ("uu", "u"), ("v", "w")]:
+        s = s.replace(a, b)
+    return re.sub(r"(.)\1+", r"\1", s)
+
+
 # ---------- 3. index ----------
 def build(size=700, clean=True):
     """(Re)build everything. Experiments call this with other values."""
-    global pieces, maker, table, vectors, s_maker, s_table, vocab, word_counts
+    global pieces, maker, table, vectors, s_maker, s_table
+    global vocab, rom_vocab, rom_by_first, corpus_latin, word_counts
     pieces = make_pieces(size, clean)
     texts = [t for _, t in pieces]
     maker = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4))
@@ -102,33 +232,57 @@ def build(size=700, clean=True):
     vectors = model.encode(["passage: " + t for t in texts], normalize_embeddings=True)
     s_maker = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4))
     s_table = s_maker.fit_transform([sound_key(romanize(norm(t))) for t in texts])
-    vocab, word_counts = {}, collections.Counter()
+
+    vocab, rom_vocab, rom_by_first = {}, {}, collections.defaultdict(list)
+    corpus_latin, word_counts = set(), collections.Counter()
+
     for word, _ in collections.Counter(
-            w for t in texts for w in re.findall(r"[\u0D80-\u0DFF\u200d]+", t)).most_common():
+        w for t in texts for w in re.findall(r"[\u0D80-\u0DFF\u200d]+", t)
+    ).most_common():
+        rom = _norm_rom(romanize(norm(word)))
+        if len(rom) >= 3 and rom not in rom_vocab:
+            rom_vocab[rom] = word
+            rom_by_first[rom[0]].append(rom)
         vocab.setdefault(sound_key(romanize(norm(word))), word)
+
     for t in texts:
+        for tok in re.findall(r"[a-zA-Z]{2,}", t):
+            corpus_latin.add(tok.lower())
         word_counts.update({w[:4] for w in norm(t).split()})
 
 
 # ---------- 4. search methods (each returns piece numbers, best first) ----------
-def merge(*orders):
+def merge(*weighted_orders):
     points = {}
-    for order in orders:
+    for item in weighted_orders:
+        if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], (int, float)):
+            order, weight = item
+        else:
+            order, weight = item, 1.0
         for rank, i in enumerate(order[:50]):
-            points[i] = points.get(i, 0) + 1 / (60 + rank + 1)
+            points[i] = points.get(i, 0.0) + weight / (60 + rank + 1)
     return sorted(points, key=points.get, reverse=True)
+
+
+def _encode_query(q):
+    return model.encode("query: " + q, normalize_embeddings=True)
 
 
 def tfidf(q):
     return (maker.transform([q]) @ table.T).toarray()[0].argsort()[::-1]
 
 
-def e5(q):
-    return (vectors @ model.encode("query: " + q, normalize_embeddings=True)).argsort()[::-1]
+def e5_scores(q, q_vec=None):
+    vec = q_vec if q_vec is not None else _encode_query(q)
+    return vectors @ vec
 
 
-def both(q):
-    return merge(tfidf(q), e5(q))
+def e5(q, q_vec=None):
+    return e5_scores(q, q_vec).argsort()[::-1]
+
+
+def both(q, q_vec=None):
+    return merge((tfidf(q), 1.0), (e5(q, q_vec), 1.0))
 
 
 def sound(q):
@@ -138,21 +292,40 @@ def sound(q):
 
 
 def to_sinhala(q):
-    out, keys = [], list(vocab)
+    out = []
     for w in re.findall(r"[a-z0-9]+", q.lower()):
         if w in ENGLISH:
             out.append(ENGLISH[w])
+        elif w in SINGLISH_COMMON:
+            out.append(SINGLISH_COMMON[w])
         elif w.isdigit():
             out.append(w)
+        elif w in corpus_latin:
+            out.append(w.upper() if len(w) <= 5 else w)
         else:
-            match = process.extractOne(sound_key(w), keys, scorer=fuzz.ratio, score_cutoff=75)
-            if match:
-                out.append(vocab[match[0]])
+            nw = _norm_rom(w)
+            if nw in rom_vocab:
+                out.append(rom_vocab[nw])
+            elif len(nw) >= 4:
+                bucket = rom_by_first.get(nw[0], ())
+                match = process.extractOne(nw, bucket, scorer=fuzz.ratio, score_cutoff=84) if bucket else None
+                if match:
+                    out.append(rom_vocab[match[0]])
+                else:
+                    out.append(transliterate_word(w))
+            else:
+                out.append(transliterate_word(w))
     return " ".join(out)
 
 
-def singlish(q):
-    return merge(both(to_sinhala(q)), sound(q))
+def singlish(q, q_si=None, q_si_vec=None):
+    si_query = q_si if q_si is not None else to_sinhala(q)
+    return merge(
+        (tfidf(si_query), 1.0),
+        (e5(si_query, q_si_vec), 1.4),
+        (sound(q), 1.0),
+        (e5(q), 0.7),
+    )
 
 
 def is_sinhala(q):
@@ -172,38 +345,71 @@ def drop_repeats(order, k=3, max_shared=0.4):
     return chosen
 
 
-def search(q, k=3):
-    return drop_repeats(both(q) if is_sinhala(q) else singlish(q), k)
+def rerank(question_si, cand_ids):
+    """Score candidate chunks with the cross-encoder, returning [(piece_id, score), ...]."""
+    if not cand_ids or not question_si.strip():
+        return [(i, 0.0) for i in cand_ids]
+    pairs = [(question_si, pieces[i][1]) for i in cand_ids]
+    scores = reranker.predict(pairs)
+    return sorted(zip(cand_ids, [float(s) for s in scores]), key=lambda x: x[1], reverse=True)
+
+
+def search(q, k=3, pool=10):
+    si_mode = is_sinhala(q)
+    question_si = q if si_mode else to_sinhala(q)
+    q_si_vec = _encode_query(question_si) if question_si.strip() else None
+    order = both(q, q_si_vec) if si_mode else singlish(q, question_si, q_si_vec)
+    cand_ids = drop_repeats(order, k=pool)
+    ranked = rerank(question_si, cand_ids)
+    return [i for i, _ in ranked[:k]]
 
 
 # ---------- 5. "not sure" and best passage ----------
-def e5_score(q):
-    return float((vectors @ model.encode("query: " + q, normalize_embeddings=True)).max())
+def e5_score(q, q_vec=None):
+    return float(e5_scores(q, q_vec).max())
 
 
 def coverage(q):
     top = " ".join(norm(pieces[i][1]) for i in tfidf(q)[:3])
-    words = [w[:4] for w in norm(q).split()]
+    raw_words = [w[:4] for w in norm(q).split() if len(w) >= 2]
+    words = [w for w in raw_words if w not in SI_STOP_PREFIXES]
+    if not words:
+        words = raw_words
     weights = [math.log((len(pieces) + 1) / (word_counts[w] + 1)) for w in words]
     return sum(x for w, x in zip(words, weights) if w in top) / (sum(weights) or 1)
 
 
-def not_sure(q):
-    if not is_sinhala(q) or not SETTINGS.exists():       # not measured for Singlish
+def _load_settings():
+    if SETTINGS.exists():
+        return json.loads(SETTINGS.read_text(encoding="utf-8"))
+    return {}
+
+
+def not_sure(q, top_rerank_score=None):
+    limits = _load_settings()
+    si_mode = is_sinhala(q)
+    if top_rerank_score is not None:
+        key = "rerank_limit_si" if si_mode else "rerank_limit_sg"
+        default_limit = -2.25 if si_mode else -1.5
+        return top_rerank_score < limits.get(key, default_limit)
+    if not si_mode or not limits:
         return False
-    limits = json.loads(SETTINGS.read_text())
-    return e5_score(q) < limits["e5_limit"] or coverage(q) < limits["cover_limit"]
+    return e5_score(q) < limits.get("e5_limit", 0.831) or coverage(q) < limits.get("cover_limit", 0.283)
 
 
 def best_passage(question_si, ids):
+    """Select the highest-scoring two-sentence window from top chunks."""
     passages = []
     for i in ids:
         parts = re.split(r"(?<=[.?!])\s+", pieces[i][1])
         passages += [" ".join(parts[j:j + 2]) for j in range(max(1, len(parts) - 1))]
-    spelling = (maker.transform(passages) @ maker.transform([question_si]).T).toarray()[:, 0]
-    meaning = model.encode(["passage: " + p for p in passages], normalize_embeddings=True) @ \
-              model.encode("query: " + question_si, normalize_embeddings=True)
-    return passages[int((spelling + meaning).argmax())]
+    if not passages:
+        return ""
+    if not question_si.strip():
+        return passages[0]
+    scores = reranker.predict([(question_si, p) for p in passages])
+    return passages[int(max(range(len(scores)), key=lambda idx: float(scores[idx])))]
+
 
 # ---------- 6. source details (title, link, page) ----------
 def read_catalog():
@@ -270,11 +476,20 @@ def ask(q):
     for pattern, reply in RULES:                    # greetings, thanks, help: no search
         if re.fullmatch(pattern, text):
             return {**out, "reply": reply}
-    ids = search(q)
-    question_si = q
-    if not is_sinhala(q):
-        question_si = out["understood_as"] = to_sinhala(q)
-    out["not_sure"] = not_sure(q)
+
+    si_mode = is_sinhala(q)
+    question_si = q if si_mode else to_sinhala(q)
+    if not si_mode:
+        out["understood_as"] = question_si
+
+    q_si_vec = _encode_query(question_si) if question_si.strip() else None
+    order = both(q, q_si_vec) if si_mode else singlish(q, question_si, q_si_vec)
+    cand_ids = drop_repeats(order, k=10)
+    ranked = rerank(question_si, cand_ids)
+    ids = [i for i, _ in ranked[:3]]
+    top_score = ranked[0][1] if ranked else -10.0
+
+    out["not_sure"] = not_sure(q, top_rerank_score=top_score)
     out["passage"] = best_passage(question_si, ids)
     out["results"] = [result(i) for i in ids]
     return out
