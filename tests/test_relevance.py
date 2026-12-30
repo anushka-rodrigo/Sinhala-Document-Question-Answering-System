@@ -73,6 +73,12 @@ class RelevanceTests(unittest.TestCase):
         self.assertEqual(qa.to_sinhala("labour law"), "කම්කරු නීතිය")
         self.assertEqual(qa.to_sinhala("robert knox"), "රොබට් නොක්ස්")
 
+    def test_full_name_and_year_share_a_highlight_and_source(self):
+        answer = qa.ask("පාසල් සිසුන්ට නොමිලේ පෙළපොත් ලබා දෙන වැඩපිළිවෙළ ආරම්භ කළේ කාගේ මූලිකත්වයෙන්ද?")
+        self.assertIn("1980 දී ජේ. ආර්. ජයවර්ධන මහතාගේ මුලිකත්වයෙන් ආරම්භ විය", answer["passage"])
+        self.assertTrue(any(r["doc"] == "D03" and r["page"] == 2 and answer["passage"] in r["text"]
+                            for r in answer["results"]))
+
     def test_answer_is_in_the_highlighted_passage(self):
         for question, doc, evidence in (
             ("online epf balance eka check karanna website eken download karaganna one form eka mokakda",

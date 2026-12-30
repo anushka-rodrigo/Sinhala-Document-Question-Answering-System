@@ -5,8 +5,6 @@
 
 out = {"reply": str or None,          # greeting/help answer: show only this
        "understood_as": str or None,  # Singlish converted to Sinhala
-       "context": dict or None,       # pass to ask() on the next turn
-       "resolved_question": str,      # only present on a resolved follow-up
        "not_sure": bool,
        "passage": str,                # best short passage or source table row
        "answer": str,                 # optional formatted table answer
@@ -27,7 +25,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 from eval_utils import ACCEPTED, ROOT, fitz, load_docs, norm, nows
 from evidence import location_row, ranking_request, ranking_rows, required_details, supports_details
-from conversation import answer_context, followup_detail, resolve_question
+from segmentation import split_pieces, split_sentences
 
 SETTINGS = Path(__file__).with_name("settings.json")
 MODEL_NAME = "intfloat/multilingual-e5-small"
@@ -80,16 +78,7 @@ def make_pieces(size, clean):
     for name, text in load_docs().items():
         if clean:
             text = clean_text(text)
-        text = " ".join(text.split())
-        current, last = "", ""
-        for sentence in re.split(r"(?<=[.?!])\s+", text):
-            for part in [sentence[i:i + size] for i in range(0, len(sentence), size)]:
-                if current and len(current) + len(part) > size:
-                    pieces.append((name, current))
-                    current = last if len(last) < 250 else ""
-                current = (current + " " + part).strip()
-                last = part
-        pieces.append((name, current))
+        pieces.extend((name, part) for part in split_pieces(text, size))
     return pieces
 
 
@@ -415,7 +404,7 @@ def drop_repeats(order, k=3, max_shared=0.4):
         if i + 1 < len(pieces) and pieces[i + 1][0] == doc and pieces[i + 1][1].startswith(text + " "):
             i += 1
             text = pieces[i][1]
-        parts = set(re.split(r"(?<=[.?!])\s+", text))
+        parts = set(split_sentences(text))
         if len(parts & seen) / len(parts) <= max_shared:
             chosen.append(i)
             seen |= parts
@@ -448,7 +437,7 @@ def _ranking_match(request, indices):
     return None
 
 
-def _search(q, k=3, pool=10, source_doc=None):
+def _search(q, k=3, pool=10):
     """Return the normalized question and only passages with matching evidence."""
     question_si = to_sinhala(q)
     has_sinhala = is_sinhala(q)
@@ -459,15 +448,11 @@ def _search(q, k=3, pool=10, source_doc=None):
     request = ranking_request(question_si)
     if request:
         docs = {doc for doc, text in pieces if "webometrics" in text.lower()}
-        if source_doc:
-            docs.intersection_update([source_doc])
         match = _ranking_match(request, (i for i, (doc, _) in enumerate(pieces) if doc in docs))
         return question_si, [match[0]] if match else []
 
     q_si_vec = _encode_query(question_si)
     order = both(question_si, q_si_vec) if has_sinhala else singlish(q, question_si, q_si_vec)
-    if source_doc:
-        order = [i for i in order if pieces[i][0] == source_doc]
     cand_ids = drop_repeats(order, k=pool)
     limits = _load_settings()
     details = list(required_details(question_si))
@@ -543,7 +528,9 @@ def not_sure(q, top_rerank_score=None):
 
 def _windows(text, details):
     """Keep the answer with its heading and exclude standalone references."""
-    parts = re.split(r"(?<=[.?!])\s+", text)
+    parts = split_sentences(text)
+    if not parts:
+        return
     for j in range(max(1, len(parts) - 1)):
         # A following heading may introduce a different question. Keep
         # the preceding answer even when this is the only window.
@@ -637,10 +624,8 @@ RULES = [
 ]
 
 
-def ask(q, context=None):
-    """Pass the previous response's context for follow-ups. No global chat state."""
-    out = {"reply": None, "understood_as": None, "not_sure": False, "passage": "", "results": [],
-           "context": context}
+def ask(q):
+    out = {"reply": None, "understood_as": None, "not_sure": False, "passage": "", "results": []}
     text = q.strip().lower().strip(" .!?")
     if not text:
         return out
@@ -648,19 +633,7 @@ def ask(q, context=None):
         if re.fullmatch(pattern, text):
             return {**out, "reply": reply}
 
-    detail = followup_detail(q)
-    if detail is not None:
-        if not context or not detail:
-            out["reply"] = "කරුණාකර ඔබ අසන විෂය සඳහන් කර ප්‍රශ්නය නැවත අසන්න."
-            out["not_sure"] = True
-            return out
-        q = resolve_question(context, detail)
-        out["resolved_question"] = q
-        question_si, ids = _search(q, source_doc=context["doc"])
-    else:
-        # A standalone question starts a new topic even when it has no answer.
-        out["context"] = None
-        question_si, ids = _search(q)
+    question_si, ids = _search(q)
     if question_si != q:
         out["understood_as"] = question_si
     if not ids:
@@ -675,7 +648,6 @@ def ask(q, context=None):
         out["ranking"] = {"year": entry.year, "place": entry.place}
         out["passage"] = entry.row
         out["results"] = [{"doc": doc, **CATALOG[doc], "page": entry.page, "text": entry.row}]
-        out["context"] = {"topic": out["answer"], "doc": doc}
         return out
 
     out["passage"] = best_passage(question_si, ids)
@@ -683,8 +655,6 @@ def ask(q, context=None):
         out["not_sure"] = True
         return out
     out["results"] = [result(i) for i in ids]
-    if detail is None:
-        out["context"] = answer_context(q, out)
     return out
 
 
