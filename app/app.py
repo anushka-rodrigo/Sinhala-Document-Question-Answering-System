@@ -556,14 +556,11 @@ def run_search(question: str, history: list[str], context=None):
         )
 
     try:
-        try:
-            out = ask(q, context=context)
-        except TypeError:
-            out = ask(q)
+        out = ask(q, context=context)
         rendered, has_passage = render_output(out)
         # Recent buttons must replay the original subject after a topic switch.
         new_history = _push_history(history, out.get("resolved_question", q))
-        context = out.get("context", context)
+        context = out["context"]
     except Exception:
         traceback.print_exc()
         rendered = (

@@ -5,6 +5,8 @@
 
 out = {"reply": str or None,          # greeting/help answer: show only this
        "understood_as": str or None,  # Singlish converted to Sinhala
+       "context": dict or None,       # pass to ask() on the next turn
+       "resolved_question": str,      # only present on a resolved follow-up
        "not_sure": bool,
        "passage": str,                # best short passage or source table row
        "answer": str,                 # optional formatted table answer
@@ -24,6 +26,7 @@ from rapidfuzz import fuzz, process
 from sentence_transformers import CrossEncoder, SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
+from conversation import answer_context, followup_detail, resolve_question
 from eval_utils import ACCEPTED, ROOT, fitz, load_docs, norm, nows
 from evidence import location_row, ranking_request, ranking_rows, required_details, supports_details
 from questions import split_questions
@@ -442,7 +445,7 @@ def _ranking_match(request, indices):
     return None
 
 
-def _search(q, k=3, pool=10):
+def _search(q, k=3, pool=10, source_doc=None):
     """Return the normalized question and only passages with matching evidence."""
     question_si = to_sinhala(q)
     has_sinhala = is_sinhala(q)
@@ -453,11 +456,15 @@ def _search(q, k=3, pool=10):
     request = ranking_request(question_si)
     if request:
         docs = {doc for doc, text in pieces if "webometrics" in text.lower()}
+        if source_doc:
+            docs.intersection_update([source_doc])
         match = _ranking_match(request, (i for i, (doc, _) in enumerate(pieces) if doc in docs))
         return question_si, [match[0]] if match else []
 
     q_si_vec = _encode_query(question_si)
     order = both(question_si, q_si_vec) if has_sinhala else singlish(q, question_si, q_si_vec)
+    if source_doc:
+        order = [i for i in order if pieces[i][0] == source_doc]
     cand_ids = drop_repeats(order, k=pool)
     limits = _load_settings()
     details = list(required_details(question_si))
@@ -636,8 +643,10 @@ RULES = [
 ]
 
 
-def _ask_one(q):
-    out = {"reply": None, "understood_as": None, "not_sure": False, "passage": "", "results": []}
+def _ask_one(q, context=None):
+    """Pass the previous response's context for follow-ups. No global chat state."""
+    out = {"reply": None, "understood_as": None, "not_sure": False, "passage": "", "results": [],
+           "context": context}
     text = q.strip().lower().strip(" .!?")
     if not text:
         return out
@@ -645,7 +654,19 @@ def _ask_one(q):
         if re.fullmatch(pattern, text):
             return {**out, "reply": reply}
 
-    question_si, ids = _search(q)
+    detail = followup_detail(q)
+    if detail is not None:
+        if not context or not detail:
+            out["reply"] = "කරුණාකර ඔබ අසන විෂය සඳහන් කර ප්‍රශ්නය නැවත අසන්න."
+            out["not_sure"] = True
+            return out
+        q = resolve_question(context, detail)
+        out["resolved_question"] = q
+        question_si, ids = _search(q, source_doc=context["doc"])
+    else:
+        # A standalone question starts a new topic even when it has no answer.
+        out["context"] = None
+        question_si, ids = _search(q)
     if question_si != q:
         out["understood_as"] = question_si
     if not ids:
@@ -660,6 +681,7 @@ def _ask_one(q):
         out["ranking"] = {"year": entry.year, "place": entry.place}
         out["passage"] = entry.row
         out["results"] = [{"doc": doc, **CATALOG[doc], "page": entry.page, "text": entry.row}]
+        out["context"] = {"topic": out["answer"], "doc": doc}
         return out
 
     out["passage"] = best_passage(question_si, ids)
@@ -667,14 +689,16 @@ def _ask_one(q):
         out["not_sure"] = True
         return out
     out["results"] = [result(i) for i in ids]
+    if detail is None:
+        out["context"] = answer_context(q, out)
     return out
 
 
-def ask(q):
+def ask(q, context=None):
     """Answer independent questions separately, retaining each one's evidence."""
     questions = split_questions(q)
     if len(questions) == 1:
-        return _ask_one(q)
+        return _ask_one(q, context=context)
 
     parts = [{"question": question, **_ask_one(question)} for question in questions]
     supported = [part for part in parts if part["passage"] or part["reply"]]
@@ -690,6 +714,7 @@ def ask(q):
         "not_sure": not supported,
         "reply": None,
         "understood_as": None,
+        "context": None,
         "passage": "\n\n".join(part["passage"] for part in supported if part["passage"]),
         "results": sources,
     }
