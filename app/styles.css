@@ -863,6 +863,32 @@ button.sd-topic-card:focus-visible,
     flex: 1 1 auto;
 }
 
+.sd-question-part {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.sd-question-part h3 {
+    margin: 0 !important;
+    font-family: var(--sd-font-si);
+    font-size: 1rem !important;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    color: var(--sd-ink);
+}
+
+.sd-part-sources summary {
+    cursor: pointer;
+    color: var(--sd-apple-deep);
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.sd-part-sources[open] > * + * {
+    margin-top: 0.75rem;
+}
+
 @keyframes sdFade {
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: translateY(0); }
