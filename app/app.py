@@ -420,12 +420,13 @@ def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
             False,
         )
 
+    not_sure = bool(out.get("not_sure"))
     status_label = f"{len(results)} matching excerpt" + ("" if len(results) == 1 else "s") if results else "No matches"
     blocks = [] if grouped else [_answer_head(status_label)]
     if context_note:
         blocks.append(context_note)
 
-    if out.get("not_sure"):
+    if not_sure:
         blocks.append(
             '<div class="sd-warning">'
             '<span class="sd-warn-icon" aria-hidden="true">!</span>'
@@ -433,7 +434,7 @@ def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
             "</div>"
         )
 
-    passage = (out.get("passage") or "").strip()
+    passage = "" if not_sure else (out.get("passage") or "").strip()
     if passage:
         blocks.append(
             '<div class="sd-passage-card">'
@@ -453,9 +454,10 @@ def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
                 '<details class="sd-part-sources">'
                 f'<summary>View sources · {html.escape(docs)}</summary>'
             )
+        results_heading = "Closest related excerpts" if not_sure else "Top results"
         blocks.append(
             '<div class="sd-results-heading">'
-            "<span>Top results</span>"
+            f"<span>{results_heading}</span>"
             f'<span class="sd-results-sub">{status_label}</span>'
             "</div>"
         )
