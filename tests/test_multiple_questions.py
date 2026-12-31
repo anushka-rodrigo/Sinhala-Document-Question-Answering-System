@@ -19,6 +19,14 @@ class QuestionSplittingTests(unittest.TestCase):
             split_questions("EPF, TIN saha NIC ganna kohomada"),
             ["EPF ganna kohomada", "TIN ganna kohomada", "NIC ganna kohomada"],
         )
+        self.assertEqual(
+            split_questions("passport saha NIC ekata apply karanne kohomada?"),
+            ["passport ekata apply karanne kohomada?", "NIC ekata apply karanne kohomada?"],
+        )
+        self.assertEqual(
+            split_questions("EPF සහ TIN මොනවාද?"),
+            ["EPF මොනවාද?", "TIN මොනවාද?"],
+        )
 
     def test_independent_clauses_keep_their_own_wording(self):
         first = "passport ekata apply karanne kohomada"
@@ -34,8 +42,18 @@ class QuestionSplittingTests(unittest.TestCase):
             "වොලිබෝල් court එකේ දිග සහ පළල මීටර් කීයද?",
             "මහපොළ සහ ශිෂ්‍යාධාර ගෙවීම් සම්බන්ධීකරණය කිරීමට පත් කරන කමිටුවේ ප්‍රධානියා කවුද?",
             "ලංකාවේ ප්‍රථම විශ්වවිද්‍යාලය ආරම්භ කළේ කවදාද සහ එහි නම මොකක්ද?",
+            "වයස සහ ආදායම් සීමාව මොනවාද?",
+            "වයස සහ ආදායම් සීමාව කුමක්ද?",
+            "වයස සහ ආදායම් සීමාව පිළිබඳ විස්තර මොනවාද?",
+            "පිරිමි සහ කාන්තා දැලේ උස මොනවාද?",
+            "ප්‍රධාන වගාවන් සහ ජීවනෝපායන් මොනවාද?",
+            "සාමාන්‍ය සහ එක් දින ගාස්තු මොනවාද?",
+            "EPF සහ ETF දායක මුදල් මොනවාද?",
+            "age and income limit monawada?",
+            "name and address mokakda?",
         ):
-            self.assertEqual(split_questions(question), [question])
+            with self.subTest(question=question):
+                self.assertEqual(split_questions(question), [question])
 
 
 class MultipleAnswerTests(unittest.TestCase):
@@ -62,8 +80,6 @@ class MultipleAnswerTests(unittest.TestCase):
         self.assertFalse(answer["not_sure"])
         missing, found = answer["parts"]
         self.assertTrue(missing["not_sure"])
-        self.assertEqual(missing["results"], [])
-        self.assertEqual(missing["passage"], "")
         self.assertEqual(found["results"][0]["doc"], "A01")
         self.assertEqual(answer["passage"], found["passage"])
 

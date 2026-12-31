@@ -14,13 +14,33 @@ _RELATION = re.compile(
     r"(?:^|\s)(?:අතර|වෙනස\S*|සම්බන්ධ\S*|athara?|wenasa\S*|"
     r"difference\S*|compare|between|together|vs\.?)(?:\s|[?.,]|$)", re.I
 )
-# These words start a predicate that can be shared by a list of short topics.
-_PREDICATE = re.compile(
-    r"\s+(?=(?:ganna|labaganna|labaa?|apply|register|kiyanne|gana|pilibanda|"
-    r"sandaha|walata|ekata|mokakda|monawada|kohomada|documents|fees?|"
-    r"ගන්න|ගැනීමට|ලබා|ලබාගන්න|ලබාගැනීමට|අයදුම්|කියන්නේ|ගැන|පිළිබඳ|"
-    r"සඳහා|වලට|එකට|යනු|මොනවාද|කුමක්ද|ගාස්තු)(?:\s|[?.,]|$))", re.I
+_ACRONYM = re.compile(r"(?:[A-Z]{2,8}|epf|tin|nic|rti|ugc|caa)\??")
+# Action predicates imply repeating the request for each listed topic.
+_ACTION_PREDICATE = re.compile(
+    r"\s+(?=(?:(?:ekata|walata|එකට|වලට)\s+)?"
+    r"(?:ganna|labaganna|labaa?|apply|register|"
+    r"ගන්න|ගැනීමට|ලබා|ලබාගන්න|ලබාගැනීමට|අයදුම්)(?:\s|[?.,]|$))", re.I
 )
+# Bare interrogatives and postpositions often govern a single coordinated phrase
+# (e.g. "වයස සහ ආදායම් සීමාව මොනවාද?"), so only distribute them across acronyms.
+_TOPIC_PREDICATE = re.compile(
+    r"\s+(?=(?:kiyanne|gana|pilibanda|sandaha|walata|ekata|mokakda|monawada|kohomada|documents|fees?|"
+    r"කියන්නේ|ගැන|පිළිබඳ|සඳහා|වලට|එකට|යනු|මොනවාද|කුමක්ද|ගාස්තු)(?:\s|[?.,]|$))", re.I
+)
+
+
+def _split_topics(clauses, predicate, acronyms_only=False):
+    last = predicate.split(clauses[-1], maxsplit=1)
+    if len(last) != 2:
+        return None
+    topics = [*clauses[:-1], last[0]]
+    topics = [name.strip() for topic in topics for name in topic.split(",") if name.strip()]
+    if any(len(name.split()) > 3 or not any(c.isalpha() for c in name)
+           or _ACTION_PREDICATE.search(name) or _TOPIC_PREDICATE.search(name) for name in topics):
+        return None
+    if acronyms_only and not all(_ACRONYM.fullmatch(name) for name in topics):
+        return None
+    return [f"{topic} {last[1]}" for topic in topics]
 
 
 def _split_clause(text):
@@ -43,17 +63,13 @@ def _split_clause(text):
     # Don't detach a noun from a longer question about a single shared fact.
     if _RELATION.search(text):
         return [text]
-    last = _PREDICATE.split(clauses[-1], maxsplit=1)
-    if len(last) != 2:
-        if all(re.fullmatch(r"(?:[A-Z]{2,8}|epf|tin|nic|rti|ugc|caa)\??", part) for part in clauses):
-            return clauses
-        return [text]
-    topics = [*clauses[:-1], last[0]]
-    topics = [name.strip() for topic in topics for name in topic.split(",") if name.strip()]
-    if any(len(name.split()) > 3 or not any(c.isalpha() for c in name)
-           or _PREDICATE.search(name) for name in topics):
-        return [text]
-    return [f"{topic} {last[1]}" for topic in topics]
+    for predicate, acronyms_only in ((_ACTION_PREDICATE, False), (_TOPIC_PREDICATE, True)):
+        parts = _split_topics(clauses, predicate, acronyms_only=acronyms_only)
+        if parts:
+            return parts
+    if all(_ACRONYM.fullmatch(part.strip()) for part in clauses):
+        return [part.strip() for part in clauses]
+    return [text]
 
 
 def split_questions(question):

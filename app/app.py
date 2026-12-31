@@ -406,7 +406,8 @@ def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
             False,
         )
 
-    if out.get("not_sure"):
+    results = out.get("results") or []
+    if out.get("not_sure") and not results:
         return (
             '<div class="sd-output-wrap">'
             f"{'<strong>No matches</strong>' if grouped else _answer_head('No matches')}"
@@ -419,26 +420,26 @@ def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
             False,
         )
 
-    results = out.get("results") or []
     status_label = f"{len(results)} matching excerpt" + ("" if len(results) == 1 else "s") if results else "No matches"
     blocks = [] if grouped else [_answer_head(status_label)]
     if context_note:
         blocks.append(context_note)
 
-    # Keep the raw evidence row below a formatted table answer.
-    ranking = out.get("ranking")
-    passage = (out.get("answer") or out.get("passage") or "").strip()
+    if out.get("not_sure"):
+        blocks.append(
+            '<div class="sd-warning">'
+            '<span class="sd-warn-icon" aria-hidden="true">!</span>'
+            "<span>The documents may not contain this answer. Please verify the excerpts below against their original sources.</span>"
+            "</div>"
+        )
+
+    passage = (out.get("passage") or "").strip()
     if passage:
-        heading = "Best passage"
-        note = "Direct excerpt from source text"
-        if ranking:
-            heading = "Answer"
-            note = f'{ranking["year"]} Webometrics · ශ්‍රී ලංකාවේ {ranking["place"]} වැනි ස්ථානය'
         blocks.append(
             '<div class="sd-passage-card">'
             '<div class="sd-passage-top">'
-            f'<span class="sd-section-tag">{heading}</span>'
-            f'<span class="sd-passage-note">{html.escape(note)}</span>'
+            '<span class="sd-section-tag">Best passage</span>'
+            '<span class="sd-passage-note">Direct excerpt from source text</span>'
             "</div>"
             f'<p class="sd-passage-text">{html.escape(passage)}</p>'
             "</div>"
@@ -454,7 +455,7 @@ def _render_single(out: dict, grouped: bool = False) -> tuple[str, bool]:
             )
         blocks.append(
             '<div class="sd-results-heading">'
-            f'<span>{"Source row" if ranking else "Top results"}</span>'
+            "<span>Top results</span>"
             f'<span class="sd-results-sub">{status_label}</span>'
             "</div>"
         )

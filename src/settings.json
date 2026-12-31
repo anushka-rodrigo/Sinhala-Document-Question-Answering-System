@@ -1,10 +1,4 @@
 {
-  "e5_limit": 0.80,
-  "e5_limit_strong_match": 0.78,
-  "strong_cover": 0.30,
-  "cover_limit": 0.10,
-  "rerank_limit_si": -1.0,
-  "rerank_limit_sg": -1.5,
-  "strong_cover_sg": 0.30,
-  "rerank_limit_sg_strong_cover": -2.5
+  "rerank_limit_si": -2.0,
+  "rerank_limit_sg": -2.0
 }
