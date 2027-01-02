@@ -23,3 +23,5 @@ __pycache__/
 
 # ---- Evaluation ----
 eval/merged/questions_draft.csv
+
+cache/

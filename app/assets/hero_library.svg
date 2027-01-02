@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 310" fill="none" role="img" aria-label="Editorial illustration of archival Sinhala reference books and magnifying glass">
+  <!-- Soft archival arch backdrop -->
+  <path d="M56 266V146C56 68.68 124.948 16 210 16C295.052 16 364 68.68 364 146V266H56Z" fill="#EFE8DB"/>
+  <path d="M78 266V150C78 86.2 137.098 38 210 38C282.902 38 342 86.2 342 150V266H78Z" fill="#F5F0E6" stroke="#DFD4C1" stroke-width="1.2"/>
+
+  <!-- Subtle botanical leaf sprig (top left, Sri Lankan reference) -->
+  <g opacity="0.9">
+    <path d="M84 188C84 148 92 108 118 76" stroke="#2D5E4C" stroke-width="2" stroke-linecap="round"/>
+    <path d="M98 112C82 104 70 94 68 80C82 82 94 94 98 112Z" fill="#467A66"/>
+    <path d="M107 95C119 82 132 76 144 77C137 90 124 98 107 95Z" fill="#1F4D3F"/>
+    <path d="M92 138C74 134 61 124 56 111C71 111 85 122 92 138Z" fill="#1F4D3F" opacity="0.88"/>
+    <path d="M96 126C112 117 124 114 136 118C127 129 113 134 96 126Z" fill="#5D8F7B"/>
+    <path d="M87 164C71 159 60 150 56 139C69 140 81 149 87 164Z" fill="#467A66" opacity="0.82"/>
+  </g>
+
+  <!-- Botanical leaf accent (right side) -->
+  <g opacity="0.72">
+    <path d="M332 192C336 164 334 138 320 112" stroke="#9D6A43" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M328 140C342 132 354 126 364 128C356 139 343 145 328 140Z" fill="#C49A45" opacity="0.55"/>
+    <path d="M326 124C316 110 314 98 319 88C329 97 332 110 326 124Z" fill="#B4532A" opacity="0.45"/>
+  </g>
+
+  <!-- Desk surface shadow -->
+  <ellipse cx="212" cy="266" rx="164" ry="11" fill="#DDD2BF"/>
+  <rect x="38" y="264" width="344" height="4" rx="2" fill="#C9BCA6"/>
+
+  <!-- Left horizontal stack of cloth-bound reference books -->
+  <!-- Bottom terracotta book -->
+  <g>
+    <rect x="82" y="228" width="136" height="36" rx="4" fill="#B4532A"/>
+    <rect x="82" y="228" width="136" height="7" rx="3" fill="#9A4320"/>
+    <rect x="92" y="236" width="118" height="20" rx="2" fill="#FAF4E9"/>
+    <line x1="96" y1="242" x2="206" y2="242" stroke="#DDD2C0" stroke-width="1.2"/>
+    <line x1="96" y1="249" x2="206" y2="249" stroke="#DDD2C0" stroke-width="1.2"/>
+    <rect x="80" y="228" width="12" height="36" rx="3" fill="#8C3B1C"/>
+    <rect x="83" y="239" width="6" height="14" rx="1" fill="#E3C796"/>
+  </g>
+
+  <!-- Middle forest green book -->
+  <g>
+    <rect x="92" y="196" width="124" height="32" rx="4" fill="#1F4D3F"/>
+    <rect x="92" y="196" width="124" height="6" rx="2.5" fill="#173C30"/>
+    <rect x="102" y="203" width="106" height="18" rx="1.5" fill="#F8F3EA"/>
+    <line x1="106" y1="209" x2="204" y2="209" stroke="#D8CFBE" stroke-width="1.1"/>
+    <line x1="106" y1="215" x2="204" y2="215" stroke="#D8CFBE" stroke-width="1.1"/>
+    <rect x="90" y="196" width="12" height="32" rx="3" fill="#15352B"/>
+    <line x1="93" y1="203" x2="99" y2="203" stroke="#D3B16A" stroke-width="1.5"/>
+    <line x1="93" y1="221" x2="99" y2="221" stroke="#D3B16A" stroke-width="1.5"/>
+  </g>
+
+  <!-- Top ochre-linen slim folio -->
+  <g>
+    <rect x="104" y="172" width="106" height="24" rx="3.5" fill="#C49A45"/>
+    <rect x="104" y="172" width="106" height="5" rx="2" fill="#A98132"/>
+    <rect x="113" y="178" width="90" height="12" rx="1" fill="#FCF9F2"/>
+    <line x1="116" y1="184" x2="199" y2="184" stroke="#E2D9C7" stroke-width="1"/>
+    <rect x="102" y="172" width="10" height="24" rx="2.5" fill="#926E27"/>
+  </g>
+
+  <!-- Right upright archival folio (open/layered reference card) -->
+  <g>
+    <!-- Back shadow page -->
+    <rect x="206" y="72" width="124" height="162" rx="8" transform="rotate(6 206 72)" fill="#D9CEBC"/>
+    <!-- Terracotta cloth cover -->
+    <rect x="196" y="66" width="126" height="166" rx="9" fill="#1F4D3F"/>
+    <!-- Crisp cream inner folio sheet -->
+    <rect x="204" y="74" width="110" height="150" rx="5" fill="#FFFDF9"/>
+    <!-- Terracotta ribbon bookmark at top -->
+    <path d="M280 66H298V114L289 106L280 114V66Z" fill="#B4532A"/>
+    <!-- Fine header bar & editorial ruled lines -->
+    <rect x="218" y="92" width="48" height="7" rx="3.5" fill="#1F4D3F"/>
+    <rect x="218" y="109" width="76" height="4" rx="2" fill="#D5CCB9"/>
+    <rect x="218" y="120" width="82" height="4" rx="2" fill="#DDD5C5"/>
+    <rect x="218" y="131" width="66" height="4" rx="2" fill="#DDD5C5"/>
+    <!-- Highlighted excerpt strip -->
+    <rect x="214" y="146" width="90" height="30" rx="5" fill="#F4EDE1" stroke="#DFCBB3" stroke-width="1"/>
+    <rect x="214" y="146" width="4" height="30" rx="2" fill="#B4532A"/>
+    <rect x="224" y="154" width="72" height="4" rx="2" fill="#7D6C56" opacity="0.6"/>
+    <rect x="224" y="164" width="56" height="4" rx="2" fill="#7D6C56" opacity="0.45"/>
+    <!-- Lower lines -->
+    <rect x="218" y="188" width="78" height="4" rx="2" fill="#DDD5C5"/>
+    <rect x="218" y="199" width="58" height="4" rx="2" fill="#E3DCCE"/>
+    <rect x="218" y="210" width="38" height="3.5" rx="1.75" fill="#E8E2D5"/>
+  </g>
+
+  <!-- Classic brass magnifying glass resting across front-right -->
+  <g>
+    <!-- Soft shadow -->
+    <circle cx="298" cy="212" r="35" fill="#1F2421" opacity="0.09"/>
+    <line x1="324" y1="238" x2="354" y2="266" stroke="#1F2421" opacity="0.12" stroke-width="14" stroke-linecap="round"/>
+    <!-- Walnut handle -->
+    <line x1="319" y1="233" x2="350" y2="262" stroke="#4D3629" stroke-width="12" stroke-linecap="round"/>
+    <line x1="318" y1="232" x2="326" y2="240" stroke="#C49A45" stroke-width="12" stroke-linecap="butt"/>
+    <!-- Lens glass fill -->
+    <circle cx="293" cy="206" r="31" fill="#FAF7F2" fill-opacity="0.82"/>
+    <circle cx="293" cy="206" r="31" fill="#E5EFEA" fill-opacity="0.32"/>
+    <!-- Magnified line bars inside lens -->
+    <rect x="275" y="196" width="36" height="5.5" rx="2.75" fill="#B4532A" opacity="0.72"/>
+    <rect x="275" y="206" width="28" height="5" rx="2.5" fill="#1F4D3F" opacity="0.58"/>
+    <rect x="275" y="215" width="20" height="4.5" rx="2.25" fill="#1F4D3F" opacity="0.32"/>
+    <!-- Subtle curved glass sheen -->
+    <path d="M274 191C279 184 287 181 296 182" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" opacity="0.9"/>
+    <!-- Brass outer rim -->
+    <circle cx="293" cy="206" r="32.5" stroke="#B88E3B" stroke-width="6"/>
+    <circle cx="293" cy="206" r="29.5" stroke="#DFC07D" stroke-width="1.3"/>
+  </g>
+
+  <!-- Floating quiet index card / slip on bottom-left corner -->
+  <g transform="rotate(-5 112 108)">
+    <rect x="92" y="96" width="76" height="46" rx="5" fill="#FFFDF9" stroke="#DDD2C0" stroke-width="1.2"/>
+    <rect x="102" y="108" width="26" height="4.5" rx="2.25" fill="#B4532A" opacity="0.85"/>
+    <rect x="102" y="119" width="54" height="3.5" rx="1.75" fill="#C9BFA9"/>
+    <rect x="102" y="128" width="42" height="3.5" rx="1.75" fill="#D8CFBE"/>
+  </g>
+
+  <!-- Small minimal decorative dots (archival stationery accents) -->
+  <circle cx="348" cy="74" r="3" fill="#B4532A" opacity="0.55"/>
+  <circle cx="360" cy="84" r="2" fill="#1F4D3F" opacity="0.45"/>
+  <circle cx="62" cy="212" r="2.5" fill="#C49A45" opacity="0.6"/>
+</svg>

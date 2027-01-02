@@ -28,16 +28,19 @@ out = ask("your question")
 ```
 
 `ask()` returns `not_sure` (bool), `passage` (short best passage) and `results`, a list of up to 3 items with `doc`, `title`, `source`, `page` and `text`. `page` is `None` for the AI-rebuilt documents.
+If no excerpt passes the relevance checks, `not_sure` is `True`, `passage` is empty and `results` is `[]`. The app shows **No matches**.
 
 ## How it works
 
 1. Documents are cleaned and cut into pieces of about 700 characters.
 2. Sinhala questions: character n-gram TF-IDF and `multilingual-e5-small`, merged by reciprocal rank fusion.
 3. Singlish questions: word-by-word conversion to Sinhala plus sound-based matching.
-4. Near-duplicate pieces are removed, and a best passage is picked.
-5. A "not sure" flag is set for weak Sinhala matches.
+4. The system removes near-duplicates and reranks the remaining candidates with a multilingual cross-encoder.
+5. Each excerpt must pass the reranker, embedding similarity and weighted word-prefix coverage thresholds in `src/settings.json`. Singlish queries use a more permissive reranker threshold when keyword coverage is strong. Only accepted excerpts can supply the best passage.
 
-## Results on the test set
+Run `python -m unittest discover -s tests` for relevance checks using the local models and documents.
+
+## Earlier retrieval experiments on the test set
 
 | Method | Questions | Top 1 | Top 3 |
 |---|---|---|---|
@@ -47,7 +50,7 @@ out = ask("your question")
 | TF-IDF + e5, Sinhala | 61 | 70% | 92% |
 | Final Singlish method | 27 | 37% | 59% |
 
-The "not sure" flag caught 7 of 14 unanswerable Sinhala questions and wrongly flagged 8 of 61 answerable ones. Full details are in `docs/nlp_documentation.md`.
+The original experiments are described in `docs/nlp_documentation.md`. The table above predates the current relevance filter.
 
 ## Repository structure
 
@@ -63,7 +66,7 @@ docs/         plan and documentation
 ## Limitations
 
 - Singlish is much weaker than Sinhala.
-- The "not sure" flag is unreliable and does not apply to Singlish.
+- The filter can reject valid paraphrases or accept a passage that mentions the topic but lacks the requested detail.
 - Results are the best match, so always check the source.
 
 ## Group members
